@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>考場數位黑板 - 引導與會考雙模式版</title>
+    <title>考場數位黑板 - 全區塊自由縮放版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@700&display=swap');
@@ -15,13 +15,11 @@
             color: #0f172a;
         }
 
-        /* 超大時鐘數字字體 */
         .font-mono-time {
             font-family: 'JetBrains Mono', monospace;
             font-variant-numeric: tabular-nums;
         }
 
-        /* 隱藏數字輸入框預設箭頭，避免擠壓數字造成裁切 */
         input[type="number"]::-webkit-inner-spin-button,
         input[type="number"]::-webkit-outer-spin-button {
             -webkit-appearance: none;
@@ -31,68 +29,57 @@
             -moz-appearance: textfield;
         }
 
-        /* === 時鐘區專屬縮放邏輯（支援大幅度放大，適合 65~70 吋觸屏） === */
-        #clockCard {
-            --clock-zoom: 1;
-        }
-        .clock-date-zoom {
-            font-size: calc(1.55rem * var(--clock-zoom));
-            line-height: 1.25;
-        }
-        .clock-main-zoom {
-            font-size: calc(5.8rem * var(--clock-zoom));
-            line-height: 1;
-        }
-        .clock-colon-zoom {
-            font-size: calc(4.5rem * var(--clock-zoom));
-            line-height: 1;
-        }
-        .clock-sec-zoom {
-            font-size: calc(2rem * var(--clock-zoom));
-            line-height: 1;
-        }
-
-        /* === 考程區專屬字型縮放邏輯 === */
-        #scheduleScrollArea {
-            --zoom: 1;
-        }
-        .zoom-text-badge {
-            font-size: calc(1.1rem * var(--zoom));
-            white-space: nowrap;
-        }
-        .zoom-text-row {
-            font-size: calc(1.25rem * var(--zoom));
-        }
-        /* 時間欄防裁切保護：保證起訖時間完整同行顯示，不被擠掉 */
+        /* === 1. 考程區縮放（支援 70% ~ 200%，放大時不裁切文字） === */
+        #scheduleScrollArea { --zoom: 1; }
+        .zoom-text-badge { font-size: calc(1rem * var(--zoom)); white-space: nowrap; }
+        .zoom-text-row { font-size: calc(1.15rem * var(--zoom)); }
         .zoom-time-input {
-            font-size: calc(1.25rem * var(--zoom));
-            width: 11.5em;
-            min-width: 175px;
+            font-size: calc(1.15rem * var(--zoom));
+            width: 8.6em;
+            min-width: 120px;
             white-space: nowrap;
             flex-shrink: 0;
         }
-        /* 考科欄精簡寬度：國數英社自僅 2~4 字，不搶時間欄空間 */
         .zoom-subject-input {
-            font-size: calc(1.3rem * var(--zoom));
-            min-width: 100px;
+            font-size: calc(1.2rem * var(--zoom));
+            min-width: 72px;
         }
 
-        /* === 注意事項區獨立縮放邏輯 === */
-        #noticeCard {
-            --notice-zoom: 1;
+        /* === 2. 時鐘區縮放（中間欄上方） === */
+        #clockCard { --clock-zoom: 1; }
+        .clock-date-zoom { font-size: calc(1.4rem * var(--clock-zoom)); line-height: 1.25; }
+        .clock-main-zoom { font-size: calc(4.8rem * var(--clock-zoom)); line-height: 1; }
+        .clock-colon-zoom { font-size: calc(3.8rem * var(--clock-zoom)); line-height: 1; }
+        .clock-sec-zoom { font-size: calc(1.75rem * var(--clock-zoom)); line-height: 1; }
+
+        /* === 3. 注意事項縮放（中間欄下方，時鐘收合時自動延伸填滿） === */
+        #noticeCard { --notice-zoom: 1; }
+        .notice-zoom-text { font-size: calc(1.15rem * var(--notice-zoom)); line-height: 1.65; }
+
+        /* === 4. 出缺席數字與「超大缺考備註」縮放（最右欄上方） === */
+        #attendanceCard { --att-zoom: 1; }
+        .att-label-zoom { font-size: calc(0.95rem * var(--att-zoom)); }
+        .att-num-zoom {
+            font-size: calc(1.95rem * var(--att-zoom));
+            line-height: 1.15;
+            width: calc(3.8rem * var(--att-zoom));
         }
-        .notice-zoom-text {
-            font-size: calc(1.15rem * var(--notice-zoom));
-            line-height: 1.65;
+        .att-note-zoom {
+            font-size: calc(1.55rem * var(--att-zoom));
+            line-height: 1.35;
         }
 
-        /* 乾淨的輸入框風格 (像在白板上填空) */
+        /* === 5. 座位表縮放（最右欄下方） === */
+        #seatCard { --seat-zoom: 1; }
+        .seat-text-zoom { font-size: calc(1rem * var(--seat-zoom)); }
+
+        /* 輸入框與白板風格 */
         .board-input {
             background: transparent;
             border: none;
             border-bottom: 2px solid #cbd5e1;
             border-radius: 0;
-            padding: 4px 8px;
+            padding: 2px 4px;
             color: #0f172a;
             font-weight: 700;
             outline: none;
@@ -103,58 +90,33 @@
             background: #eff6ff;
         }
 
-        textarea.board-input,
-        .rich-notice-box {
+        textarea.board-input, .rich-notice-box {
             border: 1.5px solid #cbd5e1;
             border-radius: 12px;
             resize: none;
             outline: none;
             transition: border-color 0.2s, background-color 0.2s;
         }
-        textarea.board-input:focus,
-        .rich-notice-box:focus {
+        textarea.board-input:focus, .rich-notice-box:focus {
             border-color: #1d4ed8;
             background: #ffffff;
         }
 
-        /* 摺疊面板：收合時直接隱藏內容，確保 100% 不露字、不留白 */
-        .collapse-content.collapsed {
-            display: none !important;
-        }
+        .collapse-content.collapsed { display: none !important; }
+        .arrow-icon { transition: transform 0.22s ease; }
+        .collapsed .arrow-icon { transform: rotate(-90deg); }
 
-        .arrow-icon {
-            transition: transform 0.22s ease;
-        }
-        .collapsed .arrow-icon {
-            transform: rotate(-90deg);
-        }
+        .blink { animation: blinker 1s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0.25; } }
 
-        /* 閃爍的秒數冒號 */
-        .blink {
-            animation: blinker 1s linear infinite;
-        }
-        @keyframes blinker {
-            50% { opacity: 0.25; }
-        }
+        .custom-scrollbar::-webkit-scrollbar { width: 7px; height: 7px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #64748b; }
 
-        /* 自訂捲軸 */
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 8px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #94a3b8;
-            border-radius: 8px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: #64748b;
-        }
-
-        /* === 可拖曳分隔線樣式 (支援觸屏與滑鼠) === */
+        /* === 全區塊可拖曳分隔線樣式 === */
         .splitter-h {
-            height: 16px;
+            height: 14px;
             cursor: row-resize;
             display: flex;
             align-items: center;
@@ -164,22 +126,21 @@
             flex-shrink: 0;
         }
         .splitter-h .splitter-bar {
-            width: 72px;
-            height: 6px;
+            width: 64px;
+            height: 5px;
             border-radius: 999px;
             background-color: #cbd5e1;
             transition: background-color 0.15s, transform 0.15s;
         }
-        .splitter-h:hover .splitter-bar,
-        .splitter-h.dragging .splitter-bar {
+        .splitter-h:hover .splitter-bar, .splitter-h.dragging .splitter-bar {
             background-color: #2563eb;
-            transform: scaleX(1.2);
+            transform: scaleX(1.25);
         }
 
         .splitter-v {
-            width: 18px;
+            width: 14px;
             cursor: col-resize;
-            display: none;
+            display: flex;
             align-items: center;
             justify-content: center;
             touch-action: none;
@@ -187,404 +148,268 @@
             flex-shrink: 0;
         }
         .splitter-v .splitter-bar {
-            width: 6px;
-            height: 72px;
+            width: 5px;
+            height: 64px;
             border-radius: 999px;
             background-color: #cbd5e1;
             transition: background-color 0.15s, transform 0.15s;
         }
-        .splitter-v:hover .splitter-bar,
-        .splitter-v.dragging .splitter-bar {
+        .splitter-v:hover .splitter-bar, .splitter-v.dragging .splitter-bar {
             background-color: #2563eb;
-            transform: scaleY(1.2);
+            transform: scaleY(1.25);
         }
 
-        /* === 會考模式：上方精簡出缺席橫列 + 下方左右分割 (左：考程 / 右：注意事項) === */
-        body.mock-exam-mode #mainContainer {
-            flex-direction: column;
-        }
-        body.mock-exam-mode #clockCard {
-            display: none;
-        }
-        body.mock-exam-mode #leftColumn {
-            width: 100%;
-            height: auto;
-            overflow: visible;
-            flex-shrink: 0;
-        }
-        body.mock-exam-mode #attendanceCard {
-            flex: none;
-            min-height: 0;
-        }
-        body.mock-exam-mode #attendanceInner {
-            flex-direction: row;
-            align-items: center;
-            padding: 0.65rem 1.25rem;
-            gap: 1.25rem;
-        }
-        body.mock-exam-mode #statsGrid {
-            width: auto;
-            flex-shrink: 0;
-            padding: 0.35rem 0.65rem;
-            gap: 0.75rem;
-        }
-        body.mock-exam-mode #statsGrid > div {
-            flex-direction: row;
-            gap: 0.45rem;
-            padding: 0.3rem 0.7rem;
-        }
-        body.mock-exam-mode #statsGrid input {
-            margin-top: 0;
-            width: 3.6rem;
-            font-size: 1.5rem;
-            padding: 2px 4px;
-        }
-        body.mock-exam-mode #absentStudents {
-            margin-top: 0;
-            line-height: 1.2;
-            font-size: 1.65rem;
-        }
-        body.mock-exam-mode #notesWrapper {
-            flex: 1;
-            flex-direction: row;
-            align-items: center;
-            min-height: 0;
-            gap: 0.75rem;
-        }
-        body.mock-exam-mode #notesLabel {
-            margin-bottom: 0;
-            white-space: nowrap;
-        }
-        body.mock-exam-mode #specialNotes {
-            height: 44px;
-            padding: 0.45rem 0.85rem;
-            font-size: 1.15rem;
-        }
+        /* === 座位表卡片狀態 === */
+        .seat-box { transition: all 0.15s ease; }
+        .seat-box.status-present { background-color: #ffffff; border-color: #cbd5e1; }
+        .seat-box.status-absent { background-color: #ffe4e6; border-color: #f43f5e; color: #be123c; }
+        .seat-box.status-empty { background-color: #f8fafc; border-style: dashed; border-color: #cbd5e1; opacity: 0.45; }
 
-        /* 會考模式下，右欄轉為左右雙欄並排 */
-        body.mock-exam-mode #rightColumn {
-            width: 100%;
-            flex: 1;
-            min-height: 0;
-            flex-direction: row;
-            gap: 0;
-        }
-        body.mock-exam-mode #schedulePane {
-            flex: none;
-            width: var(--mock-left-width, 54%);
-            height: 100%;
-        }
-        body.mock-exam-mode #hSplitter {
-            display: none;
-        }
-        body.mock-exam-mode #vSplitter {
-            display: flex;
+        /* === 會考模式：隱藏大時鐘，中間欄自動由注意事項全高延伸填滿 === */
+        body.mock-exam-mode #clockCard,
+        body.mock-exam-mode #centerHSplitter {
+            display: none !important;
         }
         body.mock-exam-mode #noticeCard {
-            flex: 1;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-        }
-        body.mock-exam-mode #noticeBody {
-            flex: 1;
-            min-height: 0;
-        }
-        body.mock-exam-mode #noticeBody > div {
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-        }
-        body.mock-exam-mode #examRulesBox {
             height: 100% !important;
-            flex: 1;
+            flex: 1 !important;
         }
     </style>
-  <!-- 🔒 學生派發模式自動隱藏返回大廳按鈕 -->
+  <!-- 🔒 學生派發模式自動隱藏返回大廳按鈕 & 自動清除舊版考場快取 -->
   <script>
+    (function() {
+      try {
+        ['exam_board_v6_data', 'exam_board_v8_data', 'exam_board_v12_data'].forEach(function(k) {
+          localStorage.removeItem(k);
+        });
+      } catch (e) {}
+    })();
     if (window.location.search.includes('dispatch=true')) {
       document.documentElement.classList.add('dispatch-mode');
       document.addEventListener('DOMContentLoaded', function() {
-        document.querySelectorAll('a[href*=" index.html\], .btn-back').forEach(function(el) {
- el.style.display = 'none';
- });
- });
- }
- </script>
- <style>
- html.dispatch-mode a[href*=\index.html\],
- html.dispatch-mode .btn-back {
- display: none !important;
- }
- </style>
+        document.querySelectorAll('a[href*="index.html"], .btn-back').forEach(function(el) {
+          el.style.display = 'none';
+        });
+      });
+    }
+  </script>
+  <style>
+    html.dispatch-mode a[href*="index.html"],
+    html.dispatch-mode .btn-back {
+      display: none !important;
+    }
+  </style>
 </head>
 <body class="h-screen overflow-hidden flex flex-col select-none sm:select-auto">
 
     <!-- 頂部控制列 -->
-    <header class="bg-slate-900 text-white border-b border-slate-700 px-5 py-3 flex flex-wrap justify-between items-center gap-3 z-50 shadow-md shrink-0">
-        <div class="flex items-center gap-3">
-            <span class="text-2xl">🏫</span>
-            <h1 class="text-xl sm:text-2xl font-extrabold tracking-wider text-white">考場數位黑板</h1>
-            <span id="modeBadge" class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-900/80 text-blue-200 border border-blue-700">
-                引導模式（含大時鐘）
+    <header class="bg-slate-900 text-white border-b border-slate-700 px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 z-50 shadow-md shrink-0">
+        <div class="flex items-center gap-2.5">
+            <span class="text-2xl cursor-pointer" ondblclick="openAdminModal()" title="雙擊開啟預設人數設定後台">🏫</span>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-wider text-white cursor-pointer" ondblclick="openAdminModal()" title="雙擊開啟預設人數設定後台">考場數位黑板</h1>
+            <span id="modeBadge" class="hidden xl:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-900/80 text-blue-200 border border-blue-700">
+                左：考程｜中：時間與注意｜右：出缺席與座位
             </span>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex flex-wrap items-center gap-2">
             <!-- 返回大廳三按鈕 -->
-            <a href="../index.html" class="btn-back bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3.5 py-2 rounded-xl font-bold text-sm border border-slate-600 transition-colors flex items-center gap-1.5" style="text-decoration:none">
+            <a href="../index.html" class="btn-back bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm border border-slate-600 transition-colors flex items-center gap-1.5" style="text-decoration:none">
                 ⬅️ <span class="hidden sm:inline">返回大廳三</span>
             </a>
 
             <!-- 引導模式 / 會考模式 一鍵切換 -->
             <div class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-600">
-                <button id="btnGuideMode" onclick="setExamMode('guide')" class="px-3.5 py-2 rounded-lg text-sm font-bold transition-all bg-blue-600 text-white shadow">
+                <button id="btnGuideMode" onclick="setExamMode('guide')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-blue-600 text-white shadow">
                     🧭 引導模式
                 </button>
-                <button id="btnMockMode" onclick="setExamMode('mock')" class="px-3.5 py-2 rounded-lg text-sm font-bold transition-all text-slate-300 hover:text-white">
+                <button id="btnMockMode" onclick="setExamMode('mock')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white">
                     📝 會考模式
                 </button>
             </div>
 
+            <!-- 座位表顯示 / 隱藏開關 -->
+            <button id="btnToggleSeat" onclick="toggleSeatPanel()" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition-all flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-500 shadow">
+                🪑 <span id="seatBtnText">座位表：顯示</span>
+            </button>
+
+            <!-- 隱藏後台設定鈕 -->
+            <button onclick="openAdminModal()" class="bg-slate-800/70 hover:bg-slate-700 text-slate-400 hover:text-white px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm border border-slate-700 transition-colors" title="後台定數設定（預設班級人數與座位行列）">
+                ⚙️
+            </button>
+
             <!-- 重置今日資料 -->
-            <button onclick="resetAllData()" class="bg-slate-800 hover:bg-rose-700 text-slate-200 hover:text-white px-3.5 py-2 rounded-xl font-bold text-sm border border-slate-600 transition-colors" title="恢復預設考程與比例">
+            <button onclick="resetAllData()" class="bg-slate-800 hover:bg-rose-700 text-slate-200 hover:text-white px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm border border-slate-600 transition-colors" title="恢復預設考程、定數人數與排版比例">
                 🔄 重置
             </button>
 
             <!-- 全螢幕投影 -->
-            <button onclick="toggleFullscreen()" class="bg-blue-700 hover:bg-blue-600 text-white px-4 py-2 rounded-xl font-bold text-sm transition-transform active:scale-95 flex items-center gap-1.5 shadow">
-                📺 <span class="hidden sm:inline">全螢幕投影</span>
+            <button onclick="toggleFullscreen()" class="bg-blue-700 hover:bg-blue-600 text-white px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm transition-transform active:scale-95 flex items-center gap-1.5 shadow">
+                📺 <span class="hidden sm:inline">全螢幕</span>
             </button>
         </div>
     </header>
 
-    <!-- 主畫面區 -->
-    <main id="mainContainer" class="flex-1 flex flex-col lg:flex-row gap-4 p-4 sm:p-5 w-full max-w-[1800px] mx-auto overflow-hidden">
+    <!-- 主畫面工作區：三欄結構（最左：考程｜中間：時間＋注意事項｜最右：出缺席＋座位表） -->
+    <main id="mainWorkspace" class="flex-1 flex flex-row p-3 sm:p-4 w-full max-w-[1920px] mx-auto overflow-hidden">
 
-        <!-- 左欄（引導模式：大時鐘 + 精簡出缺席） / 頂部精簡橫幅（會考模式） -->
-        <section id="leftColumn" class="flex flex-col w-full lg:w-[40%] h-full gap-4 overflow-y-auto custom-scrollbar shrink-0 transition-all duration-300">
-
-            <!-- 區塊 1：日期與時間 (支援大幅度 A-/A+ 縮放，收合後完全只剩標題列) -->
-            <div id="clockCard" class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden flex-1 flex flex-col min-h-0">
-                <div class="bg-slate-800 text-white px-5 py-2.5 flex justify-between items-center shrink-0 gap-2">
-                    <div class="flex items-center gap-2 font-bold tracking-wider text-base sm:text-lg">
-                        <span>🕒</span> 現在時間
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <!-- 時鐘字體縮放（支援到 200%） -->
-                        <div class="flex items-center bg-slate-700 rounded-lg p-0.5 border border-slate-600">
-                            <button onclick="changeClockZoom(-0.15)" class="w-8 h-8 flex items-center justify-center rounded bg-slate-600 hover:bg-slate-500 text-white font-bold text-sm" title="縮小時間字體">A-</button>
-                            <span id="clockZoomLabel" class="px-2 text-xs font-mono font-bold text-blue-200">100%</span>
-                            <button onclick="changeClockZoom(0.15)" class="w-8 h-8 flex items-center justify-center rounded bg-slate-600 hover:bg-slate-500 text-white font-bold text-sm" title="放大時間字體">A+</button>
-                        </div>
-
-                        <!-- 收合 / 展開鈕 -->
-                        <button onclick="toggleCard('clockBody', 'clockCard', true)" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1 transition-colors" title="收合或展開時鐘">
-                            <span id="clockToggleLabel">收合</span>
-                            <svg class="w-4 h-4 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div id="clockBody" class="collapse-content flex-1 min-h-0 flex flex-col">
-                    <div class="flex flex-col items-center justify-center flex-1 py-4 px-3 bg-gradient-to-b from-white to-slate-50 overflow-hidden">
-                        <span id="dateDisplay" class="clock-date-zoom font-bold text-slate-500 mb-3 tracking-wide text-center">載入中...</span>
-                        <div class="flex items-baseline justify-center text-slate-900 font-mono-time">
-                            <span id="hourDisplay" class="clock-main-zoom font-bold tracking-tighter">00</span>
-                            <span class="clock-colon-zoom font-bold blink text-blue-600 mx-1.5 mb-2">:</span>
-                            <span id="minuteDisplay" class="clock-main-zoom font-bold tracking-tighter">00</span>
-                            <span id="secondDisplay" class="clock-sec-zoom font-bold text-slate-400 ml-3 mb-3">00</span>
-                        </div>
+        <!-- ================= 1. 最左欄：今日考程表（支援上下拖曳調整上午/下午高度 + 左右拖曳寬度 + 200%縮放） ================= -->
+        <section id="leftScheduleCol" style="width: 28%;" class="flex flex-col h-full min-w-[230px] shrink-0 gap-2 overflow-hidden">
+            <div class="bg-slate-800 text-white rounded-2xl px-3.5 py-2 shadow-md flex flex-wrap justify-between items-center gap-1.5 shrink-0">
+                <h2 class="text-base sm:text-lg font-extrabold tracking-wider flex items-center gap-1.5">
+                    <span>📅</span> 今日考程
+                </h2>
+                <div class="flex items-center gap-1">
+                    <div class="flex items-center bg-slate-700 rounded-lg p-0.5 border border-slate-600" title="放大或縮小考程文字（70%~200%）">
+                        <button onclick="changeScheduleZoom(-0.1)" class="w-7 h-7 flex items-center justify-center rounded bg-slate-600 hover:bg-slate-500 text-white font-extrabold text-xs">A-</button>
+                        <span id="scheduleZoomLabel" class="px-1.5 text-xs font-mono font-bold text-blue-200">100%</span>
+                        <button onclick="changeScheduleZoom(0.1)" class="w-7 h-7 flex items-center justify-center rounded bg-slate-600 hover:bg-slate-500 text-white font-extrabold text-xs">A+</button>
                     </div>
                 </div>
             </div>
 
-            <!-- 區塊 2：出缺席統計與特殊名單 (永遠保持精簡高度，不被拉大浪費空間) -->
-            <div id="attendanceCard" class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden shrink-0 flex flex-col">
-                <div class="bg-slate-800 text-white px-5 py-2.5 flex justify-between items-center shrink-0">
-                    <h3 class="text-base sm:text-lg font-bold flex items-center gap-2 tracking-wider">
-                        <span>👥</span> 出缺席統計與特殊名單
-                    </h3>
-                    <button onclick="toggleCard('attendanceBody', 'attendanceCard', false)" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1 transition-colors" title="收合或展開出缺席統計">
-                        <span id="attendanceToggleLabel">收合</span>
-                        <svg class="w-4 h-4 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
-                        </svg>
+            <div id="scheduleScrollArea" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+                <!-- 上午考程卡片（可上下拖曳調整高度） -->
+                <div id="morningCard" style="height: 54%;" class="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden shrink-0 flex flex-col min-h-[44px]">
+                    <button onclick="toggleScheduleSubCard('morningSection', 'morningCard')" class="w-full bg-slate-50 hover:bg-slate-100 px-3.5 py-2 flex justify-between items-center border-b border-slate-200 transition-colors shrink-0">
+                        <div class="zoom-text-row font-extrabold text-slate-800 flex items-center gap-1.5">
+                            <span>☀️</span> 上午（1～4 節）
+                        </div>
+                        <div class="flex items-center gap-1 text-slate-600 font-bold text-xs">
+                            <span id="morningToggleLabel">收合</span>
+                            <svg class="w-4 h-4 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
                     </button>
-                </div>
-
-                <div id="attendanceBody" class="collapse-content">
-                    <div id="attendanceInner" class="p-4 flex flex-col gap-3">
-                        <!-- 人數統計列 -->
-                        <div id="statsGrid" class="grid grid-cols-3 gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200 shrink-0">
-                            <div class="flex flex-col items-center justify-center bg-white py-1.5 px-2 rounded-lg border border-slate-200">
-                                <span class="text-slate-500 font-bold text-sm">應到</span>
-                                <input type="number" id="totalStudents" class="board-input w-24 text-center text-2xl sm:text-3xl text-slate-800 mt-0.5 font-mono-time" value="35" min="0">
+                    <div id="morningSection" class="collapse-content flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                        <div class="p-2 flex flex-col justify-between h-full gap-1">
+                            <div class="flex items-center gap-1.5 bg-slate-50/80 px-2 py-1 rounded-xl border border-slate-100">
+                                <span class="bg-blue-900 text-white font-bold px-2 py-1 rounded-lg zoom-text-badge">第一節</span>
+                                <input type="text" data-save="t1" class="board-input zoom-time-input text-center font-mono-time" value="08:15 - 09:00">
+                                <input type="text" data-save="s1" class="board-input zoom-subject-input flex-1 text-blue-950" value="國文">
                             </div>
-                            <div class="flex flex-col items-center justify-center bg-white py-1.5 px-2 rounded-lg border border-slate-200">
-                                <span class="text-slate-500 font-bold text-sm">實到</span>
-                                <input type="number" id="actualStudents" class="board-input w-24 text-center text-2xl sm:text-3xl text-blue-700 mt-0.5 font-mono-time" value="35" min="0">
+                            <div class="flex items-center gap-1.5 bg-slate-50/80 px-2 py-1 rounded-xl border border-slate-100">
+                                <span class="bg-blue-900 text-white font-bold px-2 py-1 rounded-lg zoom-text-badge">第二節</span>
+                                <input type="text" data-save="t2" class="board-input zoom-time-input text-center font-mono-time" value="09:10 - 09:55">
+                                <input type="text" data-save="s2" class="board-input zoom-subject-input flex-1 text-blue-950" value="數學">
                             </div>
-                            <div class="flex flex-col items-center justify-center bg-white py-1.5 px-2 rounded-lg border border-rose-200">
-                                <span class="text-slate-500 font-bold text-sm">缺考</span>
-                                <span id="absentStudents" class="text-2xl sm:text-3xl font-extrabold text-slate-400 mt-0.5 leading-[38px] font-mono-time">0</span>
+                            <div class="flex items-center gap-1.5 bg-slate-50/80 px-2 py-1 rounded-xl border border-slate-100">
+                                <span class="bg-blue-900 text-white font-bold px-2 py-1 rounded-lg zoom-text-badge">第三節</span>
+                                <input type="text" data-save="t3" class="board-input zoom-time-input text-center font-mono-time" value="10:10 - 10:55">
+                                <input type="text" data-save="s3" class="board-input zoom-subject-input flex-1 text-blue-950" value="英文">
+                            </div>
+                            <div class="flex items-center gap-1.5 bg-slate-50/80 px-2 py-1 rounded-xl border border-slate-100">
+                                <span class="bg-slate-600 text-white font-bold px-2 py-1 rounded-lg zoom-text-badge">第四節</span>
+                                <input type="text" data-save="t4" class="board-input zoom-time-input text-center font-mono-time" value="11:05 - 11:50">
+                                <input type="text" data-save="s4" class="board-input zoom-subject-input flex-1 text-slate-700" value="自習">
                             </div>
                         </div>
+                    </div>
+                </div>
 
-                        <!-- 缺考名單與特殊備註 (固定精簡 2 行高度) -->
-                        <div id="notesWrapper" class="flex flex-col">
-                            <label id="notesLabel" for="specialNotes" class="block text-slate-600 font-bold mb-1.5 text-sm sm:text-base shrink-0">
-                                📌 缺考座號與特殊考場備註：
-                            </label>
-                            <textarea id="specialNotes" placeholder="例如：5號(病假)、12號(資源班考場)..." class="board-input w-full h-[68px] p-2.5 text-base sm:text-lg leading-snug bg-slate-50" spellcheck="false"></textarea>
+                <!-- 上午與下午考程垂直比例拖曳線 -->
+                <div id="scheduleHSplitter" class="splitter-h" title="上下拖曳可調整上午與下午考程區塊高度">
+                    <div class="splitter-bar"></div>
+                </div>
+
+                <!-- 下午考程卡片（自動填滿剩餘空間） -->
+                <div id="afternoonCard" class="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden flex-1 flex flex-col min-h-[44px]">
+                    <button onclick="toggleScheduleSubCard('afternoonSection', 'afternoonCard')" class="w-full bg-slate-50 hover:bg-slate-100 px-3.5 py-2 flex justify-between items-center border-b border-slate-200 transition-colors shrink-0">
+                        <div class="zoom-text-row font-extrabold text-slate-800 flex items-center gap-1.5">
+                            <span>☕</span> 下午（5～7 節）
+                        </div>
+                        <div class="flex items-center gap-1 text-slate-600 font-bold text-xs">
+                            <span id="afternoonToggleLabel">收合</span>
+                            <svg class="w-4 h-4 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </button>
+                    <div id="afternoonSection" class="collapse-content flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                        <div class="p-2 flex flex-col justify-between h-full gap-1">
+                            <div class="flex items-center gap-1.5 bg-slate-50/80 px-2 py-1 rounded-xl border border-slate-100">
+                                <span class="bg-blue-900 text-white font-bold px-2 py-1 rounded-lg zoom-text-badge">第五節</span>
+                                <input type="text" data-save="t5" class="board-input zoom-time-input text-center font-mono-time" value="13:00 - 13:45">
+                                <input type="text" data-save="s5" class="board-input zoom-subject-input flex-1 text-blue-950" value="社會">
+                            </div>
+                            <div class="flex items-center gap-1.5 bg-slate-50/80 px-2 py-1 rounded-xl border border-slate-100">
+                                <span class="bg-blue-900 text-white font-bold px-2 py-1 rounded-lg zoom-text-badge">第六節</span>
+                                <input type="text" data-save="t6" class="board-input zoom-time-input text-center font-mono-time" value="13:55 - 14:40">
+                                <input type="text" data-save="s6" class="board-input zoom-subject-input flex-1 text-blue-950" value="自然">
+                            </div>
+                            <div class="flex items-center gap-1.5 bg-slate-50/80 px-2 py-1 rounded-xl border border-slate-100">
+                                <span class="bg-slate-600 text-white font-bold px-2 py-1 rounded-lg zoom-text-badge">第七節</span>
+                                <input type="text" data-save="t7" class="board-input zoom-time-input text-center font-mono-time" value="14:55 - 15:40">
+                                <input type="text" data-save="s7" class="board-input zoom-subject-input flex-1 text-slate-700" value="自習 / 班會">
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- 右欄（引導模式：上下可拖曳調整） / 下方全寬區（會考模式：左右可拖曳調整） -->
-        <section id="rightColumn" class="flex flex-col w-full lg:w-[60%] h-full overflow-hidden">
+        <!-- 左欄與中間欄垂直拖曳線 -->
+        <div id="leftVSplitter" class="splitter-v" title="左右拖曳可拉大或縮小考程區寬度">
+            <div class="splitter-bar"></div>
+        </div>
 
-            <!-- 子區塊 A：今日考程表 (引導模式在上方；會考模式在左方) -->
-            <div id="schedulePane" class="flex flex-col flex-1 min-h-[140px] min-w-[260px] gap-3 overflow-hidden">
-                <!-- 考程控制標頭 -->
-                <div class="bg-slate-800 text-white rounded-2xl px-5 py-2.5 shadow-md flex flex-wrap justify-between items-center gap-2 shrink-0">
-                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-wider flex items-center gap-2.5">
-                        <span>📅</span> 今日考程表
-                    </h2>
+        <!-- ================= 2. 中間欄：現在時間（上） + 考場注意事項（下，時間收合時自動延伸填滿） ================= -->
+        <section id="centerMiddleCol" class="flex-1 flex flex-col h-full min-w-[260px] overflow-hidden">
 
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs sm:text-sm text-slate-300 font-bold">考程字級</span>
-                        <div class="flex items-center bg-slate-700 rounded-xl p-1 gap-1 border border-slate-600">
-                            <button onclick="changeScheduleZoom(-0.1)" class="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-600 hover:bg-slate-500 text-white font-extrabold text-base transition-colors" title="縮小考程字體">A-</button>
-                            <span id="scheduleZoomLabel" class="px-2 text-sm font-mono font-bold text-blue-200">100%</span>
-                            <button onclick="changeScheduleZoom(0.1)" class="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-600 hover:bg-slate-500 text-white font-extrabold text-base transition-colors" title="放大考程字體">A+</button>
+            <!-- 區塊 A：現在時間 -->
+            <div id="clockCard" style="height: 270px;" class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden shrink-0 flex flex-col min-h-[44px]">
+                <div class="bg-slate-800 text-white px-4 py-2 flex justify-between items-center shrink-0 gap-2">
+                    <div class="flex items-center gap-1.5 font-bold tracking-wider text-sm sm:text-base">
+                        <span>🕒</span> 現在時間
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <div class="flex items-center bg-slate-700 rounded-lg p-0.5 border border-slate-600">
+                            <button onclick="changeClockZoom(-0.15)" class="w-7 h-7 flex items-center justify-center rounded bg-slate-600 hover:bg-slate-500 text-white font-bold text-xs">A-</button>
+                            <span id="clockZoomLabel" class="px-1.5 text-xs font-mono font-bold text-blue-200">100%</span>
+                            <button onclick="changeClockZoom(0.15)" class="w-7 h-7 flex items-center justify-center rounded bg-slate-600 hover:bg-slate-500 text-white font-bold text-xs">A+</button>
                         </div>
+                        <button onclick="toggleClockCard()" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1">
+                            <span id="clockToggleLabel">收合</span>
+                            <svg class="w-3.5 h-3.5 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
                     </div>
                 </div>
 
-                <!-- 上午 & 下午考程捲動區 -->
-                <div id="scheduleScrollArea" class="flex-1 overflow-y-auto pr-1 custom-scrollbar min-h-0">
-                    <div id="scheduleCardsContainer" class="flex flex-col gap-3.5">
-
-                        <!-- 區塊 3：上午考程 (第1~4節) -->
-                        <div id="morningCard" class="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden shrink-0">
-                            <button onclick="toggleCard('morningSection', 'morningCard', false)" class="w-full bg-slate-50 hover:bg-slate-100 px-5 py-3 flex justify-between items-center border-b border-slate-200 transition-colors focus:outline-none">
-                                <div class="zoom-text-row font-extrabold text-slate-800 flex items-center gap-2.5">
-                                    <span>☀️</span> 上午考程（第 1～4 節）
-                                </div>
-                                <div class="flex items-center gap-1.5 text-slate-600 font-bold text-sm">
-                                    <span id="morningToggleLabel">收合</span>
-                                    <svg class="w-5 h-5 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
-                                    </svg>
-                                </div>
-                            </button>
-
-                            <div id="morningSection" class="collapse-content">
-                                <div class="p-3.5 flex flex-col gap-2">
-                                    <div class="flex items-center gap-3 bg-slate-50/70 px-3 py-1.5 rounded-xl border border-slate-100">
-                                        <span class="bg-blue-900 text-white font-bold px-3.5 py-1.5 rounded-lg zoom-text-badge">第一節</span>
-                                        <input type="text" data-save="t1" class="board-input zoom-time-input text-center font-mono-time" value="08:10 - 09:00">
-                                        <input type="text" data-save="s1" class="board-input zoom-subject-input flex-1 text-blue-950" value="國文">
-                                    </div>
-                                    <div class="flex items-center gap-3 bg-slate-50/70 px-3 py-1.5 rounded-xl border border-slate-100">
-                                        <span class="bg-blue-900 text-white font-bold px-3.5 py-1.5 rounded-lg zoom-text-badge">第二節</span>
-                                        <input type="text" data-save="t2" class="board-input zoom-time-input text-center font-mono-time" value="09:15 - 10:05">
-                                        <input type="text" data-save="s2" class="board-input zoom-subject-input flex-1 text-blue-950" value="數學">
-                                    </div>
-                                    <div class="flex items-center gap-3 bg-slate-50/70 px-3 py-1.5 rounded-xl border border-slate-100">
-                                        <span class="bg-blue-900 text-white font-bold px-3.5 py-1.5 rounded-lg zoom-text-badge">第三節</span>
-                                        <input type="text" data-save="t3" class="board-input zoom-time-input text-center font-mono-time" value="10:20 - 11:10">
-                                        <input type="text" data-save="s3" class="board-input zoom-subject-input flex-1 text-blue-950" value="英文">
-                                    </div>
-                                    <div class="flex items-center gap-3 bg-slate-50/70 px-3 py-1.5 rounded-xl border border-slate-100">
-                                        <span class="bg-slate-600 text-white font-bold px-3.5 py-1.5 rounded-lg zoom-text-badge">第四節</span>
-                                        <input type="text" data-save="t4" class="board-input zoom-time-input text-center font-mono-time" value="11:20 - 12:10">
-                                        <input type="text" data-save="s4" class="board-input zoom-subject-input flex-1 text-slate-700" value="自習">
-                                    </div>
-                                </div>
-                            </div>
+                <div id="clockBody" class="collapse-content flex-1 min-h-0 flex flex-col">
+                    <div class="flex flex-col items-center justify-center flex-1 py-2 px-2 bg-gradient-to-b from-white to-slate-50 overflow-hidden">
+                        <span id="dateDisplay" class="clock-date-zoom font-bold text-slate-500 mb-1.5 tracking-wide text-center">載入中...</span>
+                        <div class="flex items-baseline justify-center text-slate-900 font-mono-time">
+                            <span id="hourDisplay" class="clock-main-zoom font-bold tracking-tighter">00</span>
+                            <span class="clock-colon-zoom font-bold blink text-blue-600 mx-1 mb-2">:</span>
+                            <span id="minuteDisplay" class="clock-main-zoom font-bold tracking-tighter">00</span>
+                            <span id="secondDisplay" class="clock-sec-zoom font-bold text-slate-400 ml-2.5 mb-2">00</span>
                         </div>
-
-                        <!-- 區塊 4：下午考程 (第5~7節) -->
-                        <div id="afternoonCard" class="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden shrink-0">
-                            <button onclick="toggleCard('afternoonSection', 'afternoonCard', false)" class="w-full bg-slate-50 hover:bg-slate-100 px-5 py-3 flex justify-between items-center border-b border-slate-200 transition-colors focus:outline-none">
-                                <div class="zoom-text-row font-extrabold text-slate-800 flex items-center gap-2.5">
-                                    <span>☕</span> 下午考程（第 5～7 節）
-                                </div>
-                                <div class="flex items-center gap-1.5 text-slate-600 font-bold text-sm">
-                                    <span id="afternoonToggleLabel">收合</span>
-                                    <svg class="w-5 h-5 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
-                                    </svg>
-                                </div>
-                            </button>
-
-                            <div id="afternoonSection" class="collapse-content">
-                                <div class="p-3.5 flex flex-col gap-2">
-                                    <div class="flex items-center gap-3 bg-slate-50/70 px-3 py-1.5 rounded-xl border border-slate-100">
-                                        <span class="bg-blue-900 text-white font-bold px-3.5 py-1.5 rounded-lg zoom-text-badge">第五節</span>
-                                        <input type="text" data-save="t5" class="board-input zoom-time-input text-center font-mono-time" value="13:10 - 14:00">
-                                        <input type="text" data-save="s5" class="board-input zoom-subject-input flex-1 text-blue-950" value="社會">
-                                    </div>
-                                    <div class="flex items-center gap-3 bg-slate-50/70 px-3 py-1.5 rounded-xl border border-slate-100">
-                                        <span class="bg-blue-900 text-white font-bold px-3.5 py-1.5 rounded-lg zoom-text-badge">第六節</span>
-                                        <input type="text" data-save="t6" class="board-input zoom-time-input text-center font-mono-time" value="14:15 - 15:05">
-                                        <input type="text" data-save="s6" class="board-input zoom-subject-input flex-1 text-blue-950" value="自然">
-                                    </div>
-                                    <div class="flex items-center gap-3 bg-slate-50/70 px-3 py-1.5 rounded-xl border border-slate-100">
-                                        <span class="bg-slate-600 text-white font-bold px-3.5 py-1.5 rounded-lg zoom-text-badge">第七節</span>
-                                        <input type="text" data-save="t7" class="board-input zoom-time-input text-center font-mono-time" value="15:20 - 16:10">
-                                        <input type="text" data-save="s7" class="board-input zoom-subject-input flex-1 text-slate-700" value="自習 / 班會">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
                     </div>
                 </div>
             </div>
 
-            <!-- 引導模式專用：上下可拖曳調整高度分隔線 -->
-            <div id="hSplitter" class="splitter-h" title="上下拖曳可調整考程與注意事項高度比例">
+            <!-- 中間欄水平拖曳線 -->
+            <div id="centerHSplitter" class="splitter-h" title="上下拖曳可調整現在時間與注意事項高度比例">
                 <div class="splitter-bar"></div>
             </div>
 
-            <!-- 會考模式專用：左右可拖曳調整寬度分隔線 -->
-            <div id="vSplitter" class="splitter-v" title="左右拖曳可調整考程與注意事項寬度比例">
-                <div class="splitter-bar"></div>
-            </div>
-
-            <!-- 子區塊 B：考場注意事項 (支援重點色彩標記 + 可現場點擊微調文字) -->
-            <div id="noticeCard" style="height: 235px;" class="bg-white rounded-2xl border-2 border-amber-400 shadow-lg overflow-hidden shrink-0 flex flex-col min-h-0 min-w-[240px]">
-                <div class="bg-amber-50 border-b border-amber-200 px-5 py-2.5 flex flex-wrap justify-between items-center gap-2 shrink-0">
-                    <div class="text-amber-900 font-extrabold text-lg sm:text-xl flex items-center gap-2">
+            <!-- 區塊 B：考場注意事項 -->
+            <div id="noticeCard" class="bg-white rounded-2xl border-2 border-amber-400 shadow-lg overflow-hidden flex-1 flex flex-col min-h-[52px]">
+                <div class="bg-amber-50 border-b border-amber-200 px-4 py-2 flex justify-between items-center gap-2 shrink-0">
+                    <div class="text-amber-900 font-extrabold text-sm sm:text-base flex items-center gap-1.5">
                         <span>⚠️</span> 考場注意事項
                     </div>
-
-                    <div class="flex items-center gap-2">
-                        <!-- 注意事項獨立字體放大縮小 -->
+                    <div class="flex items-center gap-1.5">
                         <div class="flex items-center bg-amber-100/80 rounded-lg p-0.5 border border-amber-300">
-                            <button onclick="changeNoticeZoom(-0.1)" class="w-8 h-8 flex items-center justify-center rounded bg-white hover:bg-amber-200 text-amber-950 font-bold text-sm" title="縮小注意事項字體">A-</button>
-                            <button onclick="changeNoticeZoom(0.1)" class="w-8 h-8 flex items-center justify-center rounded bg-white hover:bg-amber-200 text-amber-950 font-bold text-sm" title="放大注意事項字體">A+</button>
+                            <button onclick="changeNoticeZoom(-0.1)" class="w-7 h-7 flex items-center justify-center rounded bg-white hover:bg-amber-200 text-amber-950 font-bold text-xs">A-</button>
+                            <button onclick="changeNoticeZoom(0.1)" class="w-7 h-7 flex items-center justify-center rounded bg-white hover:bg-amber-200 text-amber-950 font-bold text-xs">A+</button>
                         </div>
-
-                        <button onclick="toggleCard('noticeBody', 'noticeCard', false)" class="bg-amber-200/80 hover:bg-amber-300 text-amber-950 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1 transition-colors">
+                        <button onclick="toggleCard('noticeBody', 'noticeCard')" class="bg-amber-200/80 hover:bg-amber-300 text-amber-950 px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1">
                             <span id="noticeToggleLabel">收合</span>
-                            <svg class="w-4 h-4 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
-                            </svg>
+                            <svg class="w-3.5 h-3.5 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
                     </div>
                 </div>
 
                 <div id="noticeBody" class="collapse-content flex-1 min-h-0">
-                    <div class="p-3 bg-amber-50/30 h-full flex flex-col">
+                    <div class="p-2.5 bg-amber-50/30 h-full flex flex-col">
                         <div id="examRulesBox" contenteditable="true" spellcheck="false" class="rich-notice-box w-full flex-1 p-3.5 notice-zoom-text font-bold text-slate-900 bg-white overflow-y-auto custom-scrollbar space-y-2.5">
                             <div>
                                 <span class="text-blue-900 font-extrabold">📱 1. 行動裝置、智慧手錶／手環等穿戴裝置：</span><span>嚴禁隨身攜帶或使用。</span>
@@ -594,8 +419,7 @@
                                     ✏️ 2. 應試文具與墊板規定（<span class="text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded font-black">全程嚴禁借用文具</span>）
                                 </div>
                                 <div class="pl-1 space-y-0.5">
-                                    <div>• 電腦卡：2B鉛筆、橡皮擦。</div>
-                                    <div>• 手寫題：限用黑筆。</div>
+                                    <div>• 電腦卡：2B鉛筆、橡皮擦；手寫題：限用黑筆。</div>
                                     <div>• 墊板僅限無字無圖全透明墊板，下方禁墊紙張。</div>
                                 </div>
                             </div>
@@ -603,30 +427,200 @@
                                 <div class="text-blue-900 font-extrabold">📋 3. 考場紀律與作答常規</div>
                                 <div class="pl-1 space-y-0.5">
                                     <div>• 收到卡卷立即填寫並劃記「班級、座號、姓名」。</div>
-                                    <div>• 桌面抽屜清空，書桌反轉，書包置於兩側；全程禁飲食、喝水、交談或東張西望。</div>
-                                    <div>• 鐘響前不得提前交卷；測驗期間禁止趴睡、把玩物品或從事與考試無關之行為。</div>
-                                    <div>• 鐘響立即停筆，由排尾向前收；小老師協助收齊試卷（<span class="text-blue-800 bg-rose-100 px-1.5 py-0.5 rounded font-black">將寫有班級姓名頁，對折於最外側</span>）。</div>
-                                    <div>• 須<span class="text-slate-900 bg-rose-100 px-1.5 py-0.5 rounded font-black">待老師清點</span>卡卷無誤並<span class="text-slate-900 bg-rose-100 px-1.5 py-0.5 rounded font-black">宣布下課</span>後，方可離座。</div>
+                                    <div>• 抽屜清空，書桌反轉，書包置於兩側；全程禁飲食、喝水、交談。</div>
+                                    <div>• 鐘響前不得提前交卷；鐘響立即停筆，由排尾向前收（<span class="text-blue-800 bg-rose-100 px-1.5 py-0.5 rounded font-black">班級姓名頁對折於最外側</span>）。</div>
+                                    <div>• 須<span class="text-slate-900 bg-rose-100 px-1.5 py-0.5 rounded font-black">待老師清點無誤並宣布下課</span>後，方可離座。</div>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-
         </section>
+
+        <!-- 中間欄與最右欄垂直拖曳線 -->
+        <div id="rightVSplitter" class="splitter-v" title="左右拖曳可調整右側出缺席與座位表寬度">
+            <div class="splitter-bar"></div>
+        </div>
+
+        <!-- ================= 3. 最右欄：出缺席統計（上） + 考場座位表（下） ================= -->
+        <aside id="rightSidebarCol" style="width: 34%;" class="flex flex-col h-full min-w-[270px] shrink-0 overflow-hidden">
+
+            <!-- 區塊 A：出缺席統計與超大缺考備註 -->
+            <div id="attendanceCard" style="height: 245px;" class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden shrink-0 flex flex-col min-h-[48px]">
+                <div class="bg-slate-800 text-white px-3.5 py-2 flex justify-between items-center shrink-0 gap-1.5">
+                    <h3 class="text-sm sm:text-base font-bold flex items-center gap-1.5 tracking-wider truncate">
+                        <span>👥</span> 出缺席統計與名單
+                    </h3>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex items-center bg-slate-700 rounded-lg p-0.5 border border-slate-600" title="調整出缺席數字與缺考備註大小">
+                            <button onclick="changeAttendanceZoom(-0.1)" class="w-7 h-7 flex items-center justify-center rounded bg-slate-600 hover:bg-slate-500 text-white font-bold text-xs">A-</button>
+                            <span id="attZoomLabel" class="px-1.5 text-xs font-mono font-bold text-emerald-300">100%</span>
+                            <button onclick="changeAttendanceZoom(0.1)" class="w-7 h-7 flex items-center justify-center rounded bg-slate-600 hover:bg-slate-500 text-white font-bold text-xs">A+</button>
+                        </div>
+                        <button onclick="toggleCard('attendanceBody', 'attendanceCard')" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1">
+                            <span id="attendanceToggleLabel">收合</span>
+                            <svg class="w-3.5 h-3.5 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="attendanceBody" class="collapse-content flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                    <div class="p-3 flex flex-col gap-2.5 h-full">
+                        <!-- 人數統計列（預設 30 人） -->
+                        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 shrink-0">
+                            <div class="flex flex-col items-center justify-center bg-white py-1 px-1.5 rounded-lg border border-slate-200">
+                                <span class="att-label-zoom text-slate-500 font-bold">應到</span>
+                                <input type="number" id="totalStudents" class="board-input att-num-zoom text-center text-slate-800 font-mono-time" value="30" min="0">
+                            </div>
+                            <div class="flex flex-col items-center justify-center bg-white py-1 px-1.5 rounded-lg border border-slate-200">
+                                <span class="att-label-zoom text-slate-500 font-bold">實到</span>
+                                <input type="number" id="actualStudents" class="board-input att-num-zoom text-center text-blue-700 font-mono-time" value="30" min="0">
+                            </div>
+                            <div class="flex flex-col items-center justify-center bg-white py-1 px-1.5 rounded-lg border border-rose-200">
+                                <span class="att-label-zoom text-slate-500 font-bold">缺考</span>
+                                <span id="absentStudents" class="att-num-zoom text-center font-extrabold text-slate-400 font-mono-time">0</span>
+                            </div>
+                        </div>
+
+                        <!-- 缺考名單與特殊備註 -->
+                        <div class="flex flex-col flex-1 min-h-[68px]">
+                            <label for="specialNotes" class="block text-slate-700 font-extrabold mb-1 text-xs sm:text-sm shrink-0">
+                                📌 缺考座號與特殊考場備註：
+                            </label>
+                            <textarea id="specialNotes" placeholder="例如：5、12（資源班）..." class="board-input att-note-zoom w-full flex-1 p-2.5 text-slate-900 bg-slate-50" spellcheck="false"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右欄水平拖曳線 -->
+            <div id="rightHSplitter" class="splitter-h" title="上下拖曳可調整出缺席與座位表高度">
+                <div class="splitter-bar"></div>
+            </div>
+
+            <!-- 區塊 B：考場座位表 -->
+            <div id="seatCard" class="bg-white rounded-2xl border-2 border-emerald-500 shadow-lg overflow-hidden flex-1 flex flex-col min-h-[160px]">
+                <div class="bg-emerald-800 text-white px-3.5 py-2 flex flex-wrap justify-between items-center gap-1.5 shrink-0">
+                    <div class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🪑</span> 考場座位表
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <div class="flex items-center bg-emerald-900/80 rounded-lg p-0.5 border border-emerald-600">
+                            <button onclick="changeSeatZoom(-0.1)" class="w-6 h-6 flex items-center justify-center rounded bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs">A-</button>
+                            <button onclick="changeSeatZoom(0.1)" class="w-6 h-6 flex items-center justify-center rounded bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs">A+</button>
+                        </div>
+                        <button onclick="toggleSeatPanel()" class="bg-emerald-900 hover:bg-rose-700 text-white px-2 py-1 rounded-lg text-xs font-bold transition-colors" title="隱藏座位表">
+                            ✕ 隱藏
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-emerald-50 border-b border-emerald-200 px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-xs font-bold text-emerald-950 shrink-0">
+                    <div class="flex items-center gap-1">
+                        <span>直排</span>
+                        <input type="number" id="seatColsInput" min="2" max="10" value="6" onchange="updateSeatDimensions()" class="w-9 text-center bg-white border border-emerald-300 rounded py-0.5 font-mono-time">
+                        <span>× 每排</span>
+                        <input type="number" id="seatRowsInput" min="2" max="10" value="5" onchange="updateSeatDimensions()" class="w-9 text-center bg-white border border-emerald-300 rounded py-0.5 font-mono-time">
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="togglePodiumPosition()" class="bg-white hover:bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded text-emerald-800 transition-colors" title="切換講台在上方或下方">
+                            🔄 講台
+                        </button>
+                        <button onclick="autoFillSeatNumbers()" class="bg-white hover:bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded text-emerald-800 transition-colors" title="依序填入 1～N 號">
+                            🔢 重編
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex-1 p-2.5 bg-slate-50 flex flex-col justify-between overflow-auto custom-scrollbar gap-2">
+                    <div id="podiumTop" class="bg-slate-800 text-white text-center py-1 rounded-xl font-extrabold text-xs tracking-widest shadow-sm shrink-0">
+                        ▲ 講 台 / 黑 板 ▲
+                    </div>
+                    <div id="seatGrid" class="grid gap-1.5 flex-1 content-center"></div>
+                    <div id="podiumBottom" class="hidden bg-slate-800 text-white text-center py-1 rounded-xl font-extrabold text-xs tracking-widest shadow-sm shrink-0">
+                        ▼ 講 台 / 黑 板 ▼
+                    </div>
+                </div>
+
+                <div class="bg-white border-t border-slate-200 px-3 py-1 text-[11px] font-bold text-slate-500 flex justify-between items-center shrink-0">
+                    <span>點擊可編輯座號姓名</span>
+                    <span class="flex items-center gap-2">
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-white border border-slate-400 inline-block"></span>應考</span>
+                        <span class="inline-flex items-center gap-1 text-rose-600"><span class="w-2.5 h-2.5 rounded-sm bg-rose-200 border border-rose-500 inline-block"></span>缺考</span>
+                        <span class="inline-flex items-center gap-1 text-slate-400"><span class="w-2.5 h-2.5 rounded-sm bg-slate-100 border border-dashed border-slate-400 inline-block"></span>空位</span>
+                    </span>
+                </div>
+            </div>
+        </aside>
     </main>
 
+    <!-- ================= 隱藏版後台定數設定視窗 ================= -->
+    <div id="adminModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="bg-slate-900 text-white px-5 py-3.5 flex justify-between items-center">
+                <h3 class="font-extrabold text-lg flex items-center gap-2">
+                    <span>⚙️</span> 考場預設定數後台設定
+                </h3>
+                <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white font-bold text-lg">✕</button>
+            </div>
+            <div class="p-5 space-y-4 text-sm font-bold text-slate-700">
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    在此設定班級的「固定人數（定數）」與「預設座位排列」，儲存後每次開啟或點擊「🔄 重置」都會自動套用此設定。
+                </p>
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <label for="adminDefaultStudents">預設應到人數定數：</label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" id="adminDefaultStudents" min="1" max="100" value="30" class="w-20 text-center bg-white border border-slate-300 rounded-lg py-1.5 text-base font-mono-time text-blue-900">
+                            <span>人</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <label>預設座位直排 × 每排：</label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" id="adminDefaultCols" min="2" max="10" value="6" class="w-14 text-center bg-white border border-slate-300 rounded-lg py-1 text-base font-mono-time">
+                            <span>×</span>
+                            <input type="number" id="adminDefaultRows" min="2" max="10" value="5" class="w-14 text-center bg-white border border-slate-300 rounded-lg py-1 text-base font-mono-time">
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button onclick="closeAdminModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 transition-colors">取消</button>
+                    <button onclick="saveAdminSettings()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-600 text-white shadow transition-colors">💾 儲存定數並套用</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
-        const STORAGE_KEY = 'exam_board_v12_data';
+        const STORAGE_KEY = 'exam_board_v17_schedule_resize';
+        const ADMIN_KEY = 'exam_board_admin_defaults';
+
+        let adminDefaults = {
+            defaultStudents: 30,
+            defaultCols: 6,
+            defaultRows: 5
+        };
 
         let state = {
-            mode: 'guide',           // 'guide' | 'mock'
+            mode: 'guide',
             clockZoom: 1.0,
+            attZoom: 1.0,
             scheduleZoom: 1.0,
             noticeZoom: 1.0,
-            guideNoticeHeight: 235,  // 引導模式下，注意事項區塊高度 (px)
-            mockLeftWidthPct: 54,    // 會考模式下，左側考程區寬度百分比 (%)
+            seatZoom: 1.0,
+            // 各區塊寬度與高度狀態
+            leftColWidthPct: 28,
+            rightColWidthPct: 34,
+            morningHeightPct: 54,     // 上午考程卡片高度百分比
+            centerClockHeight: 270,
+            rightAttHeight: 245,
+            seatVisible: true,
+            seatCols: 6,
+            seatRows: 5,
+            podiumTop: true,
+            seatsData: [],
             collapsed: {
                 clockBody: false,
                 attendanceBody: false,
@@ -636,204 +630,402 @@
             }
         };
 
-        // === 1. 模式切換（引導模式 vs 會考模式） ===
+        // === 0. 隱藏後台定數設定 ===
+        function loadAdminDefaults() {
+            try {
+                const raw = localStorage.getItem(ADMIN_KEY);
+                if (raw) adminDefaults = { ...adminDefaults, ...JSON.parse(raw) };
+            } catch (e) {}
+        }
+
+        function openAdminModal() {
+            loadAdminDefaults();
+            document.getElementById('adminDefaultStudents').value = adminDefaults.defaultStudents;
+            document.getElementById('adminDefaultCols').value = adminDefaults.defaultCols;
+            document.getElementById('adminDefaultRows').value = adminDefaults.defaultRows;
+            document.getElementById('adminModal').classList.remove('hidden');
+        }
+
+        function closeAdminModal() {
+            document.getElementById('adminModal').classList.add('hidden');
+        }
+
+        function saveAdminSettings() {
+            const stu = Math.max(1, Math.min(100, parseInt(document.getElementById('adminDefaultStudents').value) || 30));
+            const cols = Math.max(2, Math.min(10, parseInt(document.getElementById('adminDefaultCols').value) || 6));
+            const rows = Math.max(2, Math.min(10, parseInt(document.getElementById('adminDefaultRows').value) || 5));
+
+            adminDefaults = { defaultStudents: stu, defaultCols: cols, defaultRows: rows };
+            localStorage.setItem(ADMIN_KEY, JSON.stringify(adminDefaults));
+
+            totalIn.value = stu;
+            actualIn.value = stu;
+            calcAbsent();
+
+            state.seatCols = cols;
+            state.seatRows = rows;
+            document.getElementById('seatColsInput').value = cols;
+            document.getElementById('seatRowsInput').value = rows;
+            state.seatsData = initDefaultSeats(cols, rows);
+            renderSeatGrid();
+            saveAllData();
+            closeAdminModal();
+        }
+
+        // === 1. 模式切換 ===
         function setExamMode(mode) {
             state.mode = mode;
             const body = document.body;
             const btnGuide = document.getElementById('btnGuideMode');
             const btnMock = document.getElementById('btnMockMode');
             const modeBadge = document.getElementById('modeBadge');
-            const noticeCard = document.getElementById('noticeCard');
 
             if (mode === 'mock') {
                 body.classList.add('mock-exam-mode');
-                btnMock.className = 'px-3.5 py-2 rounded-lg text-sm font-bold transition-all bg-amber-500 text-slate-950 shadow';
-                btnGuide.className = 'px-3.5 py-2 rounded-lg text-sm font-bold transition-all text-slate-300 hover:text-white';
-                modeBadge.textContent = '會考模式（左考程・右注意事項）';
-                modeBadge.className = 'hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50';
-                noticeCard.style.height = '';
-                document.getElementById('rightColumn').style.setProperty('--mock-left-width', state.mockLeftWidthPct + '%');
+                btnMock.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-amber-500 text-slate-950 shadow';
+                btnGuide.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white';
+                modeBadge.textContent = '會考模式（左：考程｜中：全高注意事項｜右：出缺席與座位）';
+                modeBadge.className = 'hidden xl:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50';
             } else {
                 body.classList.remove('mock-exam-mode');
-                btnGuide.className = 'px-3.5 py-2 rounded-lg text-sm font-bold transition-all bg-blue-600 text-white shadow';
-                btnMock.className = 'px-3.5 py-2 rounded-lg text-sm font-bold transition-all text-slate-300 hover:text-white';
-                modeBadge.textContent = '引導模式（含大時鐘）';
-                modeBadge.className = 'hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-900/80 text-blue-200 border border-blue-700';
-                noticeCard.style.height = state.collapsed.noticeBody ? 'auto' : state.guideNoticeHeight + 'px';
+                btnGuide.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-blue-600 text-white shadow';
+                btnMock.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white';
+                modeBadge.textContent = '左：考程｜中：時間與注意｜右：出缺席與座位';
+                modeBadge.className = 'hidden xl:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-900/80 text-blue-200 border border-blue-700';
             }
             saveAllData();
         }
 
-        // === 2. 時鐘字級縮放（支援 70% ~ 200%） ===
+        // === 2. 各區塊獨立字級縮放 ===
         function changeClockZoom(step) {
-            state.clockZoom = Math.round((state.clockZoom + step) * 100) / 100;
-            if (state.clockZoom < 0.7) state.clockZoom = 0.7;
-            if (state.clockZoom > 2.0) state.clockZoom = 2.0;
-
+            state.clockZoom = Math.min(2.0, Math.max(0.7, Math.round((state.clockZoom + step) * 100) / 100));
             document.getElementById('clockCard').style.setProperty('--clock-zoom', state.clockZoom);
             document.getElementById('clockZoomLabel').textContent = Math.round(state.clockZoom * 100) + '%';
             saveAllData();
         }
 
-        // === 3. 考程區字級縮放 ===
-        function changeScheduleZoom(step) {
-            state.scheduleZoom = Math.round((state.scheduleZoom + step) * 10) / 10;
-            if (state.scheduleZoom < 0.8) state.scheduleZoom = 0.8;
-            if (state.scheduleZoom > 1.5) state.scheduleZoom = 1.5;
+        function changeAttendanceZoom(step) {
+            state.attZoom = Math.min(1.8, Math.max(0.8, Math.round((state.attZoom + step) * 10) / 10));
+            document.getElementById('attendanceCard').style.setProperty('--att-zoom', state.attZoom);
+            document.getElementById('attZoomLabel').textContent = Math.round(state.attZoom * 100) + '%';
+            saveAllData();
+        }
 
+        function changeScheduleZoom(step) {
+            state.scheduleZoom = Math.min(2.0, Math.max(0.7, Math.round((state.scheduleZoom + step) * 10) / 10));
             document.getElementById('scheduleScrollArea').style.setProperty('--zoom', state.scheduleZoom);
             document.getElementById('scheduleZoomLabel').textContent = Math.round(state.scheduleZoom * 100) + '%';
             saveAllData();
         }
 
-        // === 4. 注意事項獨立字級縮放 ===
         function changeNoticeZoom(step) {
-            state.noticeZoom = Math.round((state.noticeZoom + step) * 10) / 10;
-            if (state.noticeZoom < 0.8) state.noticeZoom = 0.8;
-            if (state.noticeZoom > 1.6) state.noticeZoom = 1.6;
-
+            state.noticeZoom = Math.min(1.8, Math.max(0.8, Math.round((state.noticeZoom + step) * 10) / 10));
             document.getElementById('noticeCard').style.setProperty('--notice-zoom', state.noticeZoom);
             saveAllData();
         }
 
-        // === 5. 五大區塊獨立收合 / 展開邏輯 ===
-        function toggleCard(bodyId, cardId, isClock = false) {
+        function changeSeatZoom(step) {
+            state.seatZoom = Math.min(1.6, Math.max(0.75, Math.round((state.seatZoom + step) * 10) / 10));
+            document.getElementById('seatCard').style.setProperty('--seat-zoom', state.seatZoom);
+            saveAllData();
+        }
+
+        // === 3. 專用「上午 / 下午考程」收合與自動延伸 ===
+        function toggleScheduleSubCard(bodyId, cardId) {
             const bodyEl = document.getElementById(bodyId);
             const cardEl = document.getElementById(cardId);
             const isCollapsed = bodyEl.classList.toggle('collapsed');
             cardEl.classList.toggle('collapsed', isCollapsed);
+            state.collapsed[bodyId] = isCollapsed;
 
+            const labelId = bodyId === 'morningSection' ? 'morningToggleLabel' : 'afternoonToggleLabel';
+            document.getElementById(labelId).textContent = isCollapsed ? '展開' : '收合';
+
+            const morningCard = document.getElementById('morningCard');
+            const afternoonCard = document.getElementById('afternoonCard');
+            const splitter = document.getElementById('scheduleHSplitter');
+
+            if (state.collapsed.morningSection || state.collapsed.afternoonSection) {
+                splitter.classList.add('hidden');
+            } else {
+                splitter.classList.remove('hidden');
+            }
+
+            if (state.collapsed.morningSection) {
+                morningCard.style.height = 'auto';
+                morningCard.classList.remove('flex-1');
+            } else {
+                morningCard.style.height = state.collapsed.afternoonSection ? 'auto' : state.morningHeightPct + '%';
+                morningCard.classList.toggle('flex-1', state.collapsed.afternoonSection);
+            }
+
+            if (state.collapsed.afternoonSection) {
+                afternoonCard.style.height = 'auto';
+                afternoonCard.classList.remove('flex-1');
+            } else {
+                afternoonCard.classList.add('flex-1');
+            }
+            saveAllData();
+        }
+
+        // === 4. 專用「現在時間」收合/展開 ===
+        function toggleClockCard() {
+            const bodyEl = document.getElementById('clockBody');
+            const cardEl = document.getElementById('clockCard');
+            const splitterEl = document.getElementById('centerHSplitter');
+            const isCollapsed = bodyEl.classList.toggle('collapsed');
+
+            cardEl.classList.toggle('collapsed', isCollapsed);
+            state.collapsed.clockBody = isCollapsed;
+            document.getElementById('clockToggleLabel').textContent = isCollapsed ? '展開' : '收合';
+
+            if (isCollapsed) {
+                cardEl.style.height = 'auto';
+                splitterEl.classList.add('hidden');
+            } else {
+                cardEl.style.height = state.centerClockHeight + 'px';
+                splitterEl.classList.remove('hidden');
+            }
+            saveAllData();
+        }
+
+        // === 5. 一般區塊獨立收合 / 展開 ===
+        function toggleCard(bodyId, cardId) {
+            const bodyEl = document.getElementById(bodyId);
+            const cardEl = document.getElementById(cardId);
+            const isCollapsed = bodyEl.classList.toggle('collapsed');
+            cardEl.classList.toggle('collapsed', isCollapsed);
             state.collapsed[bodyId] = isCollapsed;
 
             const labelMap = {
-                clockBody: 'clockToggleLabel',
                 attendanceBody: 'attendanceToggleLabel',
-                morningSection: 'morningToggleLabel',
-                afternoonSection: 'afternoonToggleLabel',
                 noticeBody: 'noticeToggleLabel'
             };
             if (labelMap[bodyId]) {
                 document.getElementById(labelMap[bodyId]).textContent = isCollapsed ? '展開' : '收合';
             }
 
-            // 時鐘收合後，只剩一條標題列，且不把下方出缺席區拉大
-            if (isClock) {
-                if (isCollapsed) {
-                    cardEl.classList.remove('flex-1');
-                    cardEl.classList.add('shrink-0');
-                } else {
-                    cardEl.classList.add('flex-1');
-                    cardEl.classList.remove('shrink-0');
-                }
+            if (bodyId === 'attendanceBody') {
+                cardEl.style.height = isCollapsed ? 'auto' : state.rightAttHeight + 'px';
             }
-
-            // 引導模式下收合注意事項時自動調整高度
-            if (bodyId === 'noticeBody' && state.mode === 'guide') {
-                cardEl.style.height = isCollapsed ? 'auto' : state.guideNoticeHeight + 'px';
+            if (bodyId === 'noticeBody') {
+                cardEl.classList.toggle('flex-1', !isCollapsed);
+                cardEl.classList.toggle('shrink-0', isCollapsed);
             }
             saveAllData();
         }
 
-        // === 6. 可拖曳分隔線邏輯 (支援滑鼠 & 教室觸屏觸控) ===
-        function initSplitters() {
-            const hSplitter = document.getElementById('hSplitter');
-            const vSplitter = document.getElementById('vSplitter');
-            const rightColumn = document.getElementById('rightColumn');
-            const noticeCard = document.getElementById('noticeCard');
-
-            // (A) 引導模式：上下拖曳調整考程與注意事項高度
-            let isDraggingH = false;
-            const startH = (e) => {
-                if (state.mode !== 'guide' || state.collapsed.noticeBody) return;
-                isDraggingH = true;
-                hSplitter.classList.add('dragging');
-                e.preventDefault();
-            };
-            const moveH = (clientY) => {
-                if (!isDraggingH) return;
-                const rect = rightColumn.getBoundingClientRect();
-                let newNoticeHeight = rect.bottom - clientY - 8;
-                const minH = 110;
-                const maxH = rect.height - 160;
-                newNoticeHeight = Math.max(minH, Math.min(maxH, newNoticeHeight));
-                state.guideNoticeHeight = Math.round(newNoticeHeight);
-                noticeCard.style.height = state.guideNoticeHeight + 'px';
-            };
-
-            hSplitter.addEventListener('mousedown', startH);
-            hSplitter.addEventListener('touchstart', startH, { passive: false });
-
-            // (B) 會考模式：左右拖曳調整左考程與右注意事項寬度
-            let isDraggingV = false;
-            const startV = (e) => {
-                if (state.mode !== 'mock') return;
-                isDraggingV = true;
-                vSplitter.classList.add('dragging');
-                e.preventDefault();
-            };
-            const moveV = (clientX) => {
-                if (!isDraggingV) return;
-                const rect = rightColumn.getBoundingClientRect();
-                let pct = ((clientX - rect.left) / rect.width) * 100;
-                pct = Math.max(32, Math.min(72, pct));
-                state.mockLeftWidthPct = Math.round(pct * 10) / 10;
-                rightColumn.style.setProperty('--mock-left-width', state.mockLeftWidthPct + '%');
-            };
-
-            vSplitter.addEventListener('mousedown', startV);
-            vSplitter.addEventListener('touchstart', startV, { passive: false });
-
-            window.addEventListener('mousemove', (e) => {
-                if (isDraggingH) moveH(e.clientY);
-                if (isDraggingV) moveV(e.clientX);
-            });
-            window.addEventListener('touchmove', (e) => {
-                if (!isDraggingH && !isDraggingV) return;
-                const touch = e.touches[0];
-                if (isDraggingH) moveH(touch.clientY);
-                if (isDraggingV) moveV(touch.clientX);
-            }, { passive: false });
-
-            const endDrag = () => {
-                if (isDraggingH || isDraggingV) {
-                    isDraggingH = false;
-                    isDraggingV = false;
-                    hSplitter.classList.remove('dragging');
-                    vSplitter.classList.remove('dragging');
-                    saveAllData();
-                }
-            };
-            window.addEventListener('mouseup', endDrag);
-            window.addEventListener('touchend', endDrag);
+        // === 6. 座位表顯示/隱藏與動態生成邏輯 ===
+        function toggleSeatPanel() {
+            state.seatVisible = !state.seatVisible;
+            applySeatVisibility();
+            saveAllData();
         }
 
-        // === 7. 即時時鐘與日期更新 ===
-        const hourDisplay = document.getElementById('hourDisplay');
-        const minuteDisplay = document.getElementById('minuteDisplay');
-        const secondDisplay = document.getElementById('secondDisplay');
-        const dateDisplay = document.getElementById('dateDisplay');
-        const days = ['日', '一', '二', '三', '四', '五', '六'];
+        function applySeatVisibility() {
+            const seatCard = document.getElementById('seatCard');
+            const rightSplitter = document.getElementById('rightHSplitter');
+            const attCard = document.getElementById('attendanceCard');
+            const btn = document.getElementById('btnToggleSeat');
+            const btnText = document.getElementById('seatBtnText');
 
+            if (state.seatVisible) {
+                seatCard.classList.remove('hidden');
+                rightSplitter.classList.remove('hidden');
+                attCard.classList.remove('flex-1');
+                attCard.style.height = state.collapsed.attendanceBody ? 'auto' : state.rightAttHeight + 'px';
+                btn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition-all flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-500 shadow';
+                btnText.textContent = '座位表：顯示';
+            } else {
+                seatCard.classList.add('hidden');
+                rightSplitter.classList.add('hidden');
+                attCard.style.height = 'auto';
+                attCard.classList.add('flex-1');
+                btn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition-all flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-600';
+                btnText.textContent = '座位表：隱藏';
+            }
+        }
+
+        function initDefaultSeats(cols, rows) {
+            const total = cols * rows;
+            const arr = [];
+            for (let i = 0; i < total; i++) {
+                arr.push({ label: String(i + 1).padStart(2, '0'), status: 'present' });
+            }
+            return arr;
+        }
+
+        function updateSeatDimensions() {
+            const cols = Math.min(10, Math.max(2, parseInt(document.getElementById('seatColsInput').value) || 6));
+            const rows = Math.min(10, Math.max(2, parseInt(document.getElementById('seatRowsInput').value) || 5));
+            state.seatCols = cols;
+            state.seatRows = rows;
+            const needed = cols * rows;
+            while (state.seatsData.length < needed) {
+                state.seatsData.push({ label: String(state.seatsData.length + 1).padStart(2, '0'), status: 'present' });
+            }
+            renderSeatGrid();
+            saveAllData();
+        }
+
+        function autoFillSeatNumbers() {
+            const total = state.seatCols * state.seatRows;
+            let num = 1;
+            for (let i = 0; i < total; i++) {
+                if (state.seatsData[i].status !== 'empty') {
+                    state.seatsData[i].label = String(num++).padStart(2, '0');
+                }
+            }
+            renderSeatGrid();
+            saveAllData();
+        }
+
+        function togglePodiumPosition() {
+            state.podiumTop = !state.podiumTop;
+            document.getElementById('podiumTop').classList.toggle('hidden', !state.podiumTop);
+            document.getElementById('podiumBottom').classList.toggle('hidden', state.podiumTop);
+            saveAllData();
+        }
+
+        function cycleSeatStatus(index) {
+            const order = ['present', 'absent', 'empty'];
+            const cur = state.seatsData[index].status || 'present';
+            const next = order[(order.indexOf(cur) + 1) % order.length];
+            state.seatsData[index].status = next;
+            renderSeatGrid();
+            saveAllData();
+        }
+
+        function renderSeatGrid() {
+            const grid = document.getElementById('seatGrid');
+            const total = state.seatCols * state.seatRows;
+            if (!state.seatsData || state.seatsData.length < total) {
+                state.seatsData = initDefaultSeats(state.seatCols, state.seatRows);
+            }
+            grid.style.gridTemplateColumns = `repeat(${state.seatCols}, minmax(0, 1fr))`;
+            grid.innerHTML = '';
+
+            for (let i = 0; i < total; i++) {
+                const seat = state.seatsData[i];
+                const cell = document.createElement('div');
+                cell.className = `seat-box status-${seat.status} relative rounded-xl border-2 p-1 flex flex-col items-center justify-center min-h-[42px] shadow-xs`;
+
+                const badge = document.createElement('button');
+                badge.type = 'button';
+                badge.title = '點擊切換：應考 / 缺考 / 空位';
+                badge.className = 'absolute top-0.5 right-0.5 w-4 h-4 rounded-full text-[10px] font-black flex items-center justify-center transition-colors ' +
+                    (seat.status === 'absent' ? 'bg-rose-600 text-white' : seat.status === 'empty' ? 'bg-slate-400 text-white' : 'bg-slate-200 hover:bg-blue-600 text-slate-600 hover:text-white');
+                badge.textContent = seat.status === 'absent' ? '缺' : seat.status === 'empty' ? '空' : '•';
+                badge.onclick = (e) => { e.stopPropagation(); cycleSeatStatus(i); };
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = seat.status === 'empty' ? '' : seat.label;
+                input.placeholder = seat.status === 'empty' ? '空位' : '';
+                input.className = 'w-full text-center bg-transparent font-extrabold seat-text-zoom outline-none focus:bg-blue-50 rounded px-0.5 ' +
+                    (seat.status === 'absent' ? 'text-rose-700' : 'text-slate-800');
+                input.oninput = (e) => { state.seatsData[i].label = e.target.value; saveAllData(); };
+
+                cell.appendChild(badge);
+                cell.appendChild(input);
+                grid.appendChild(cell);
+            }
+        }
+
+        // === 7. 全區塊可拖曳分隔線初始化（新增考程上下拖曳 + 放寬左右拉大上限） ===
+        function initAllSplitters() {
+            const mainWorkspace = document.getElementById('mainWorkspace');
+            const leftScheduleCol = document.getElementById('leftScheduleCol');
+            const scheduleScrollArea = document.getElementById('scheduleScrollArea');
+            const morningCard = document.getElementById('morningCard');
+            const centerMiddleCol = document.getElementById('centerMiddleCol');
+            const rightSidebarCol = document.getElementById('rightSidebarCol');
+            const clockCard = document.getElementById('clockCard');
+            const attendanceCard = document.getElementById('attendanceCard');
+
+            let activeDrag = null; // 'leftV' | 'scheduleH' | 'rightV' | 'centerH' | 'rightH'
+
+            const bindDrag = (elId, type) => {
+                const el = document.getElementById(elId);
+                const start = (e) => { activeDrag = type; el.classList.add('dragging'); e.preventDefault(); };
+                el.addEventListener('mousedown', start);
+                el.addEventListener('touchstart', start, { passive: false });
+            };
+
+            bindDrag('leftVSplitter', 'leftV');
+            bindDrag('scheduleHSplitter', 'scheduleH');
+            bindDrag('rightVSplitter', 'rightV');
+            bindDrag('centerHSplitter', 'centerH');
+            bindDrag('rightHSplitter', 'rightH');
+
+            const handleMove = (clientX, clientY) => {
+                if (!activeDrag) return;
+
+                if (activeDrag === 'leftV') {
+                    const rect = mainWorkspace.getBoundingClientRect();
+                    let pct = ((clientX - rect.left) / rect.width) * 100;
+                    pct = Math.max(16, Math.min(60, pct)); // 放寬至 60%，放大字級時可隨意拉寬
+                    state.leftColWidthPct = Math.round(pct * 10) / 10;
+                    leftScheduleCol.style.width = state.leftColWidthPct + '%';
+                }
+                else if (activeDrag === 'scheduleH' && !state.collapsed.morningSection && !state.collapsed.afternoonSection) {
+                    const rect = scheduleScrollArea.getBoundingClientRect();
+                    let pct = ((clientY - rect.top) / rect.height) * 100;
+                    pct = Math.max(25, Math.min(75, pct));
+                    state.morningHeightPct = Math.round(pct * 10) / 10;
+                    morningCard.style.height = state.morningHeightPct + '%';
+                }
+                else if (activeDrag === 'rightV') {
+                    const rect = mainWorkspace.getBoundingClientRect();
+                    let pct = ((rect.right - clientX) / rect.width) * 100;
+                    pct = Math.max(18, Math.min(55, pct));
+                    state.rightColWidthPct = Math.round(pct * 10) / 10;
+                    rightSidebarCol.style.width = state.rightColWidthPct + '%';
+                }
+                else if (activeDrag === 'centerH' && state.mode === 'guide' && !state.collapsed.clockBody) {
+                    const rect = centerMiddleCol.getBoundingClientRect();
+                    let newH = clientY - rect.top - 7;
+                    newH = Math.max(130, Math.min(rect.height - 140, newH));
+                    state.centerClockHeight = Math.round(newH);
+                    clockCard.style.height = state.centerClockHeight + 'px';
+                }
+                else if (activeDrag === 'rightH' && state.seatVisible && !state.collapsed.attendanceBody) {
+                    const rect = rightSidebarCol.getBoundingClientRect();
+                    let newH = clientY - rect.top - 7;
+                    newH = Math.max(150, Math.min(rect.height - 180, newH));
+                    state.rightAttHeight = Math.round(newH);
+                    attendanceCard.style.height = state.rightAttHeight + 'px';
+                }
+            };
+
+            window.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
+            window.addEventListener('touchmove', (e) => {
+                if (!activeDrag) return;
+                handleMove(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: false });
+
+            const stopDrag = () => {
+                if (!activeDrag) return;
+                document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+                activeDrag = null;
+                saveAllData();
+            };
+            window.addEventListener('mouseup', stopDrag);
+            window.addEventListener('touchend', stopDrag);
+        }
+
+        // === 8. 即時時鐘與自動計算缺考 ===
+        const days = ['日', '一', '二', '三', '四', '五', '六'];
         function updateClock() {
             const now = new Date();
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            const ss = String(now.getSeconds()).padStart(2, '0');
-
-            hourDisplay.textContent = hh;
-            minuteDisplay.textContent = mm;
-            secondDisplay.textContent = ss;
-
-            const year = now.getFullYear();
-            const month = now.getMonth() + 1;
-            const date = now.getDate();
-            const day = days[now.getDay()];
-            dateDisplay.textContent = `${year}年 ${month}月 ${date}日 (${day})`;
+            document.getElementById('hourDisplay').textContent = String(now.getHours()).padStart(2, '0');
+            document.getElementById('minuteDisplay').textContent = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('secondDisplay').textContent = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('dateDisplay').textContent = `${now.getFullYear()}年 ${now.getMonth() + 1}月 ${now.getDate()}日 (${days[now.getDay()]})`;
         }
         setInterval(updateClock, 250);
         updateClock();
 
-        // === 8. 自動計算缺考人數 ===
         const totalIn = document.getElementById('totalStudents');
         const actualIn = document.getElementById('actualStudents');
         const absentOut = document.getElementById('absentStudents');
@@ -844,13 +1036,12 @@
             const absent = Math.max(0, total - actual);
             absentOut.textContent = absent;
             absentOut.className = absent > 0
-                ? 'text-2xl sm:text-3xl font-black text-rose-600 mt-0.5 leading-[38px] font-mono-time'
-                : 'text-2xl sm:text-3xl font-extrabold text-slate-400 mt-0.5 leading-[38px] font-mono-time';
+                ? 'att-num-zoom text-center font-black text-rose-600 font-mono-time'
+                : 'att-num-zoom text-center font-extrabold text-slate-400 font-mono-time';
         }
         totalIn.addEventListener('input', () => { calcAbsent(); saveAllData(); });
         actualIn.addEventListener('input', () => { calcAbsent(); saveAllData(); });
 
-        // === 9. 全螢幕切換 ===
         function toggleFullscreen() {
             if (!document.fullscreenElement) {
                 document.documentElement.requestFullscreen().catch(e => console.log(e));
@@ -859,27 +1050,34 @@
             }
         }
 
-        // === 10. localStorage 自動儲存與還原 ===
+        // === 9. 資料自動儲存與還原 ===
         function saveAllData() {
             const inputs = {};
             document.querySelectorAll('[data-save]').forEach(el => {
                 inputs[el.getAttribute('data-save')] = el.value;
             });
-
-            const payload = {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
                 state,
                 totalStudents: totalIn.value,
                 actualStudents: actualIn.value,
                 specialNotes: document.getElementById('specialNotes').value,
                 examRulesHtml: document.getElementById('examRulesBox').innerHTML,
                 inputs
-            };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            }));
         }
 
         function loadAllData() {
+            loadAdminDefaults();
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) {
+                totalIn.value = adminDefaults.defaultStudents;
+                actualIn.value = adminDefaults.defaultStudents;
+                state.seatCols = adminDefaults.defaultCols;
+                state.seatRows = adminDefaults.defaultRows;
+                document.getElementById('seatColsInput').value = state.seatCols;
+                document.getElementById('seatRowsInput').value = state.seatRows;
+                state.seatsData = initDefaultSeats(state.seatCols, state.seatRows);
+                renderSeatGrid();
                 calcAbsent();
                 return;
             }
@@ -893,60 +1091,96 @@
                 if (payload.inputs) {
                     document.querySelectorAll('[data-save]').forEach(el => {
                         const key = el.getAttribute('data-save');
-                        if (payload.inputs[key] !== undefined) {
-                            el.value = payload.inputs[key];
-                        }
+                        if (payload.inputs[key] !== undefined) el.value = payload.inputs[key];
                     });
                 }
 
                 if (payload.state) {
                     state = { ...state, ...payload.state };
                     setExamMode(state.mode || 'guide');
+
+                    document.getElementById('leftScheduleCol').style.width = (state.leftColWidthPct || 28) + '%';
+                    document.getElementById('rightSidebarCol').style.width = (state.rightColWidthPct || 34) + '%';
+                    document.getElementById('morningCard').style.height = (state.morningHeightPct || 54) + '%';
+                    document.getElementById('clockCard').style.height = state.collapsed.clockBody ? 'auto' : (state.centerClockHeight || 270) + 'px';
+
                     document.getElementById('clockCard').style.setProperty('--clock-zoom', state.clockZoom || 1);
                     document.getElementById('clockZoomLabel').textContent = Math.round((state.clockZoom || 1) * 100) + '%';
+
+                    document.getElementById('attendanceCard').style.setProperty('--att-zoom', state.attZoom || 1);
+                    document.getElementById('attZoomLabel').textContent = Math.round((state.attZoom || 1) * 100) + '%';
+
                     document.getElementById('scheduleScrollArea').style.setProperty('--zoom', state.scheduleZoom || 1);
                     document.getElementById('scheduleZoomLabel').textContent = Math.round((state.scheduleZoom || 1) * 100) + '%';
-                    document.getElementById('noticeCard').style.setProperty('--notice-zoom', state.noticeZoom || 1);
-                    document.getElementById('rightColumn').style.setProperty('--mock-left-width', (state.mockLeftWidthPct || 54) + '%');
 
-                    // 還原收合狀態
+                    document.getElementById('noticeCard').style.setProperty('--notice-zoom', state.noticeZoom || 1);
+                    document.getElementById('seatCard').style.setProperty('--seat-zoom', state.seatZoom || 1);
+
+                    document.getElementById('seatColsInput').value = state.seatCols || adminDefaults.defaultCols;
+                    document.getElementById('seatRowsInput').value = state.seatRows || adminDefaults.defaultRows;
+                    document.getElementById('podiumTop').classList.toggle('hidden', !state.podiumTop);
+                    document.getElementById('podiumBottom').classList.toggle('hidden', state.podiumTop);
+
+                    if (state.collapsed && state.collapsed.clockBody) {
+                        document.getElementById('clockBody').classList.add('collapsed');
+                        document.getElementById('clockCard').classList.add('collapsed');
+                        document.getElementById('clockToggleLabel').textContent = '展開';
+                        document.getElementById('centerHSplitter').classList.add('hidden');
+                    }
+
+                    // 還原上午/下午考程收合狀態
+                    if (state.collapsed && state.collapsed.morningSection) {
+                        document.getElementById('morningSection').classList.add('collapsed');
+                        document.getElementById('morningCard').classList.add('collapsed');
+                        document.getElementById('morningCard').style.height = 'auto';
+                        document.getElementById('morningToggleLabel').textContent = '展開';
+                        document.getElementById('scheduleHSplitter').classList.add('hidden');
+                    }
+                    if (state.collapsed && state.collapsed.afternoonSection) {
+                        document.getElementById('afternoonSection').classList.add('collapsed');
+                        document.getElementById('afternoonCard').classList.add('collapsed');
+                        document.getElementById('afternoonCard').classList.remove('flex-1');
+                        document.getElementById('afternoonCard').style.height = 'auto';
+                        document.getElementById('afternoonToggleLabel').textContent = '展開';
+                        document.getElementById('scheduleHSplitter').classList.add('hidden');
+                        if (!state.collapsed.morningSection) {
+                            document.getElementById('morningCard').style.height = 'auto';
+                            document.getElementById('morningCard').classList.add('flex-1');
+                        }
+                    }
+
                     const cardMap = {
-                        clockBody: ['clockCard', true],
-                        attendanceBody: ['attendanceCard', false],
-                        morningSection: ['morningCard', false],
-                        afternoonSection: ['afternoonCard', false],
-                        noticeBody: ['noticeCard', false]
+                        attendanceBody: 'attendanceCard',
+                        noticeBody: 'noticeCard'
                     };
                     Object.entries(state.collapsed || {}).forEach(([bodyId, shouldCollapse]) => {
                         if (shouldCollapse && cardMap[bodyId]) {
-                            const [cardId, isClock] = cardMap[bodyId];
                             const bodyEl = document.getElementById(bodyId);
                             if (bodyEl && !bodyEl.classList.contains('collapsed')) {
-                                toggleCard(bodyId, cardId, isClock);
+                                toggleCard(bodyId, cardMap[bodyId]);
                             }
                         }
                     });
+                    applySeatVisibility();
                 }
             } catch (e) {
-                console.error('讀取暫存資料失敗', e);
+                console.error('讀取暫存失敗', e);
             }
+            renderSeatGrid();
             calcAbsent();
         }
 
         function resetAllData() {
-            if (confirm('確定要清除今日填寫的缺考名單與畫面比例，恢復為預設狀態嗎？')) {
+            if (confirm(`確定要恢復為預設狀態（應到 ${adminDefaults.defaultStudents} 人、預設考程與版面比例）嗎？`)) {
                 localStorage.removeItem(STORAGE_KEY);
                 location.reload();
             }
         }
 
-        // 監聽所有輸入框與富文本規則框自動存檔
-        document.querySelectorAll('[data-save], #specialNotes').forEach(el => {
-            el.addEventListener('input', saveAllData);
-        });
+        document.querySelectorAll('[data-save], #specialNotes').forEach(el => el.addEventListener('input', saveAllData));
         document.getElementById('examRulesBox').addEventListener('input', saveAllData);
 
-        initSplitters();
+        initAllSplitters();
         loadAllData();
     </script>
 </body>
