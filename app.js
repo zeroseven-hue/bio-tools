@@ -173,12 +173,14 @@ function toggleTeacherPinLock() {
     if (!modal) return;
 
     if (isAuthed()) {
+      document.documentElement.classList.remove('pin-locked');
       modal.classList.add('hidden');
       document.body.style.overflow = 'auto';
       return;
     }
 
       // 未驗證：強制鎖定大廳首頁
+      document.documentElement.classList.add('pin-locked');
       modal.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
       if (pinInput) setTimeout(() => pinInput.focus(), 200);
@@ -188,6 +190,7 @@ function toggleTeacherPinLock() {
       const validPin = localStorage.getItem(PIN_KEY) || localStorage.getItem('bio_classroom_teacher_pin') || DEFAULT_PIN;
       if (entered === validPin) {
         setAuthed();
+        document.documentElement.classList.remove('pin-locked');
         modal.classList.add('hidden');
         document.body.style.overflow = 'auto';
         if (pinInput) pinInput.value = '';
