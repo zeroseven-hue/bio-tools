@@ -126,8 +126,21 @@ function render(){
  $('content').innerHTML=({'進度':overview,'名單設定':setup,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'我的任務':tasks,'職務一覽':catalog,'推薦同學':recommend})[tab]()
 }
 function weights(){return `<small>投票 ${d.weights[0]}%　原股長或代理 ${d.weights[1]}%　導師 ${d.weights[2]}%　｜　最多兼任 ${d.limit} 項</small>`}
+function serviceInfo(){
+ return `<section class="serviceInfo"><small>桃連區免試入學 · 115 年採計示例</small>
+ <h2>為班上多做一點，也能累積服務表現積分</h2>
+ <p>想想班上有哪件事，是你願意每一天都替大家做好的？擔任學校認列的幹部，任滿一學期且考核優良可得 2 分，幹部積分最多 4 分。</p>
+ <h3>志工時數與積分換算說明</h3>
+ <p>以服務表現滿分 10 分為目標，志願服務每小時 0.3 分。用整小時估算，你需要累積的志工時數如下。</p>
+ <div class="hourGrid">${list([0,2,4],points=>{
+ const left=10-points,hours=Math.ceil(left*10/3)
+ return '<div><strong>'+(points?'幹部已獲 '+points+' 分':'無幹部積分')+'</strong><b>'+hours+' 小時</b><span>尚需 '+left+' 分'+(points?' · 少 '+(34-hours)+' 小時':'')+'</span><small>'+left+' ÷ 0.3 '+(left%3?'≈ '+(left/0.3).toFixed(2):'= '+hours)+'</small></div>'
+ })}</div>
+ <p class="note">幹部積分與志工積分合併計算，志工時數紀錄不會增加。這是免試入學比序的例子，並非會考報名門檻。股長、小老師等職務是否採計，請先向學務處確認，實際以入學當年度簡章及校方最新規定為準。</p>
+ <a href="https://www.pjjh.tyc.edu.tw/uploads/neilmfdcms/types1/44file/file/7091_1_1150418pjjh.pdf#page=63" target="_blank" rel="noopener noreferrer">查看桃園市 115 年適性入學宣導資料 ↗</a></section>`
+}
 function catalog(){
- return `<p>可報名 1 個班級幹部及 2 個小老師或收發長。多人職務依名額決定是否競選。</p><div class="grid">${list(d.roles,r=>`<article class="dutyCard">${pill(r.cat)} ${r.capacity} 名<h2>${r.name}</h2><p>${r.summary}</p>${rules(r)}</article>`)}</div>`
+ return `${d.phase<=2?serviceInfo():''}<p>可報名 1 個班級幹部及 2 個小老師或收發長。多人職務依名額決定是否競選。</p><div class="grid">${list(d.roles,r=>`<article class="dutyCard">${pill(r.cat)} ${r.capacity} 名<h2>${r.name}</h2><p>${r.summary}</p>${rules(r)}</article>`)}</div>`
 }
 function rules(r){
  return btn(people(r).includes(d.me)?'已報名 · 重溫服務宣言':'查看職責與服務宣言','duty',r.id)
@@ -135,7 +148,7 @@ function rules(r){
 function showDuty(r){
  const apply=[1,2].includes(d.phase)&&!people(r).includes(d.me)
  const accept=apply?'<label class="promise"><input type="checkbox" id="read'+r.id+'"> 我已讀完「'+r.name+'」的職責，願意在兩週實習中做到這份承諾。</label>':''
- dialog(dutyBody(r)+accept+'<div class="row">'+btn('返回','close')+(apply?btn('遵守宣言，報名實習','apply',r.id,'go'):'')+'</div>')
+ dialog(dutyBody(r)+(r.cat==='班級幹部'&&d.phase<=2?'<p class="serviceTip">若這項職務經學校認列，任滿一學期且考核優良可得 2 分。以桃連區 115 年免試入學服務表現滿分為例，首次取得 2 分，所需志工時數就從 34 小時降到 27 小時。</p>':'')+accept+'<div class="row">'+btn('返回','close')+(apply?btn('遵守宣言，報名實習','apply',r.id,'go'):'')+'</div>')
  modal.scrollTop=0
  if(apply){
  const button=modal.querySelector('[data-act="apply"]')
@@ -152,7 +165,7 @@ function tasks(){
  if(p===6)return '<section>開票後請等候導師公告。</section>'
  if(p===3)return `<div class="grid">${list(d.roles.filter(r=>people(r).length),r=>`<article><h2>${r.name}</h2><p>${people(r).map(name).join('、')}</p><p>${esc(r.plan)||'待安排'}</p>${people(r).includes(d.me)?`${rules(r)}${notes(r,d.me)}<textarea maxlength="200" id="note${r.id}" placeholder="今天完成了什麼？還需要什麼協助？"></textarea>${btn('新增實習紀錄','note',r.id)}`:''}</article>`)}</div>`
  const rec=d.rec.filter(x=>!x.response)
- return `<section><h2>我的志願</h2>${list(mine(),(a,i)=>`<div class="row">第 ${i+1} 志願　${role(a.id).name} ${i?btn('移到第一','up',a.id):''}${btn('取消報名','cancel',a.id)}</div>`)||'你可以先了解工作內容，再決定是否報名。'} ${btn('瀏覽職務與報名','tab','職務一覽','go')}</section>
+ return `<section><h2>我的志願</h2>${list(mine(),(a,i)=>`<div class="row">第 ${i+1} 志願　${role(a.id).name} ${i?btn('移到第一','up',a.id):''}${btn('取消報名','cancel',a.id)}</div>`)||'你可以先了解工作內容，再決定是否報名。'} ${btn('瀏覽職務與報名','tab','職務一覽','go')}</section>${serviceInfo()}
  <h2>待回覆推薦 · ${rec.length}</h2><div class="grid">${list([...new Set(rec.map(x=>x.id))],id=>`<article><h3>${role(id).name}</h3>${list(rec.filter(x=>x.id===id),x=>`<p>${esc(x.text)}</p>`)}${rules(role(id))}${btn('謝謝，我這次婉拒','decline',id)}</article>`)}</div>`
 }
 function recommend(){return `<section><h2>我想推薦同學</h2><p>導師會看到推薦人，經審核後只把理由給對方。對方可以婉拒。</p><select id="job">${list(d.roles,r=>opt(r.id,r.name))}</select><select id="target">${opt('','請選擇同學')}${seats(d.students.map(s=>s.seat).filter(n=>n!==d.me))}</select><textarea id="reason" maxlength="200" placeholder="請寫下你觀察到的優點與具體例子"></textarea>${btn('送出推薦','recommend','','go')}</section>`}

@@ -30,3 +30,14 @@ body.gateScreen{background:#0f172a}
 .projectCode article{text-align:center}.projectCode svg{width:100%;height:auto}.projectCode p{overflow-wrap:anywhere}
 @media(max-width:850px){.summaryGrid{grid-template-columns:1fr 1fr}.summaryGrid article{padding:12px}.audience header{position:static}}
 @media print{.audience header{display:none}}
+
+.serviceInfo{border:1px solid #b8d5f9;margin:14px 0 22px}
+.serviceInfo>small,.serviceInfo a{color:#164b99;font-weight:700}
+.serviceInfo h2{margin:6px 0}.serviceInfo h3{margin:14px 0 5px}
+.hourGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hourGrid div{display:grid;background:#eff5ff;border-radius:14px;padding:14px;color:#173b75}
+.hourGrid div:last-child{background:#e3f7ee;color:#075343}
+.hourGrid b{font-size:clamp(24px,3vw,32px)}
+.hourGrid small{color:inherit}.serviceInfo .note{font-size:15px;color:#334965;margin:14px 0 6px}
+.serviceTip{background:#eff6ff;padding:12px;border-radius:10px;color:#14396b}
+@media(max-width:650px){.hourGrid{grid-template-columns:1fr;gap:7px}.hourGrid div{grid-template-columns:1fr auto;align-items:center;padding:10px}.hourGrid span,.hourGrid small{font-size:13px}.hourGrid b{font-size:21px}}
