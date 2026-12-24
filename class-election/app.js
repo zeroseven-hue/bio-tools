@@ -27,7 +27,7 @@ async function request(action,data={}){
  try{
  const res=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...data,action,token}),signal:controller.signal})
  if(!res.ok)throw Error()
- const obj=await res.json()
+ const obj=await res.json();if(obj.data)refreshed=Date.now()
  if(obj.retry&&!data.retried)return request(action,{...data,retried:true});if(obj.error){if(obj.error==='請重新登入'||(d?.me&&obj.error.includes('本節已結束')))exit();throw new Error(obj.error)}
  return obj
  }catch(e){throw Error(e.name==='AbortError'||e instanceof SyntaxError||e instanceof TypeError||!e.message?'未收到確認。請先重新整理核對狀態，勿連續送出。':e.message)}
@@ -61,12 +61,67 @@ document.addEventListener('change',e=>{
  if(e.target.id==='seat')choice()
  if(e.target.id==='pledge')$('choice').querySelector('button').disabled=!e.target.checked
 })
+let refreshed=0,audience=false,boardFilter='全部',desk=null
+function setView(){
+ if(!teacherPage||!token||d.me!==0)return
+ modal.close()
+ modal.replaceChildren()
+ notify('')
+ if(!audience){
+  desk={tab,phase:d.phase,scroll:window.scrollY,fields:[...main.querySelectorAll('input,textarea,select')].map(el=>({id:el.id,name:el.name,value:el.value,checked:el.checked}))}
+  audience=true
+  boardFilter='全部'
+  render()
+  scrollTo(0,0)
+ }else{
+  audience=false
+  tab=desk.phase===d.phase?desk.tab:'進度'
+  render()
+  if(tab===desk.tab&&d.phase===desk.phase){
+   for(const el of main.querySelectorAll('input,textarea,select')){
+    const field=desk.fields.find(f=>el.id?el.id===f.id:el.name&&el.name===f.name&&el.value===f.value)
+    if(field){if(el.type==='checkbox')el.checked=field.checked;else el.value=field.value}
+   }
+   scrollTo(0,desk.scroll)
+  }else scrollTo(0,0)
+  desk=null
+ }
+}
+function showClass(){
+ const p=d.phase,total=d.students.length,count=new Set(d.apps.map(a=>a.seat)).size
+ const rows=d.roles.map(r=>{
+  const seats=[...new Set(people(r))].sort((a,b)=>a-b)
+  const state=seats.length>r.capacity?'需競選':seats.length===r.capacity?'名額剛好':seats.length?'尚有名額':'無人報名'
+  return {name:r.name,seats,state,quota:r.capacity}
+ })
+ const races=rows.filter(r=>r.state==='需競選').length
+ const vacancies=rows.reduce((sum,r)=>sum+Math.max(0,r.quota-r.seats.length),0)
+ const voted=d.voted.length,rate=total?Math.round(voted/total*100):0
+ const vote=p<5?'尚未開始':!races?'免投票':`${voted} / ${total} 人 · ${rate}%`
+ const metrics=[['已報名',`${count} / ${total} 人`],['需競選',`${races} 項`],['尚缺名額',`${vacancies} 名`],['投票進度',vote]]
+ const open=d.openUntil>Date.now()
+ const categories=['全部','需競選','尚有名額','無人報名','名額剛好']
+ const body=rows.filter(r=>boardFilter==='全部'||r.state===boardFilter)
+ $('tools').innerHTML=btn('切回導師管理','view','','go')+btn('更新','read')+btn('學生 QR Code','displayQR')
+ main.innerHTML=`<section class="hero classHero"><div><small>學生觀課　／　${esc(d.title)}</small><h1>${phases[p]}</h1><p>${p===5?'請依照實習表現投票。觀察不足的職務可以棄權。':hints[p]}</p></div><div>${pill(open?'入班開放中':'入班已關閉',!open)}<br><small>每 30 秒更新 · ${new Date(refreshed).toLocaleTimeString('zh-TW',{hour12:false})}</small></div></section>
+ <div class="summaryGrid">${list(metrics,([label,value],i)=>`<article><small>${label}</small><div class="big">${value}</div>${i===3&&p>=5&&races?`<progress aria-label="投票進度" value="${voted}" max="${total}"></progress>`:''}</article>`)}</div>
+ ${p===7?`<h2>正式當選名單</h2>${announcement()}`:`<h2>各職務報名情形</h2>
+ <p>座號依數字排列。報名人數超過名額的職務才需要投票。</p>
+ <nav aria-label="篩選職務">${list(categories,t=>btn(t+' '+rows.filter(r=>t==='全部'||r.state===t).length,'filterBoard',t,boardFilter===t?'active':''))}</nav>
+ <div class="grid publicJobs">${list(body,r=>`<article><div class="row"><h3>${esc(r.name)}</h3><span class="pill state${categories.indexOf(r.state)}">${r.state}</span></div><p>名額 ${r.quota} 人　已報名 ${r.seats.length} 人</p><div class="seatList">${list(r.seats,n=>`<b>${pad(n)}</b>`)||'<small>尚無報名</small>'}</div></article>`)||'<article>目前沒有符合條件的職務。</article>'}</div>`}`
+}
 function render(){
  const a=!d.me,p=d.phase
- $('tools').innerHTML=name(d.me)+btn('更新','read')+btn('登出','exit')
- const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算','投影']:['我的任務','職務一覽',...(p===1?['推薦同學']:[])]
- $('home').hidden=tab==='投影';if(!tabs.includes(tab))tab=tabs[0]
- if(tab==='投影'){$('tools').innerHTML=btn('結束投影','exit');main.innerHTML=`<section class="hero"><h1>${esc(d.title)}　${phases[p]}</h1><p>${hints[p]}</p></section>`+(p===7?announcement():`<section><h2>已報名 ${new Set(d.apps.map(x=>x.seat)).size} 人　已投票 ${d.voted.length} 人</h2>${weights()}</section>`+entrances());return}
+ $('home').hidden=audience
+ document.body.classList.toggle('audience',audience)
+ if(a){
+  document.querySelector('header b').textContent=audience?'學生觀課　／　班級自治':'導師管理　／　班級自治'
+  if(audience){showClass();return}
+ }
+ $('tools').innerHTML=(a?btn('切換學生觀課','view','','go'):name(d.me))+btn('更新','read')+btn('登出','exit')
+ const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算']:['我的任務','職務一覽',...(p===1?['推薦同學']:[])]
+ if(!tabs.includes(tab))tab=tabs[0]
+
  main.innerHTML=`<section class="hero"><small>${esc(d.title)}　／　${p+1} OF 8</small><h1>${phases[p]}</h1><p>${hints[p]}</p>${weights()}</section><nav>${list(tabs,t=>btn(t,'tab',t,t===tab?'active':''))}</nav><div id="content"></div>`+(submitted&&d.me?'<section><button id="btnNextStudentInline" data-act="nextStudent">換下一位同學（清空平板）</button></section>':'')
  $('content').innerHTML=({'進度':overview,'名單設定':setup,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'我的任務':tasks,'職務一覽':catalog,'推薦同學':recommend})[tab]()
 }
@@ -171,7 +226,11 @@ function destructiveConfirm(word,description){
 let pending
 async function act(action,id){
  let payload={id}
+ if(audience&&!['view','read','displayQR','filterBoard','close'].includes(action))return
  switch(action){
+ case 'view':setView();return
+ case 'filterBoard':if(audience){boardFilter=id;showClass()}return
+ case 'displayQR':if(audience)dialog('<div class="projectCode">'+entrances()+'</div>'+btn('返回觀課','close'));return
  case 'login':{
  if(!teacherPage&&!Number(val('seat')))throw Error('請選自己的座號')
  const seat=teacherPage?0:+val('seat')
@@ -262,7 +321,7 @@ document.addEventListener('click',async e=>{
 })
 document.addEventListener('keydown',e=>{if(teacherPage&&!d&&!modal.open&&e.key==='Enter'&&$('code'))$('main').querySelector('button').click()})
 document.addEventListener('visibilitychange',()=>{
- if(preview||!d||tab==='投影')return
+ if(preview||!d||audience)return
  if(document.hidden){modal.close();modal.innerHTML='';pending=null;document.body.classList.add('locked');locked=true}
  else if(locked){if(confirm('你是 '+name(d.me)+' 本人嗎？取消會清空畫面並登出。')){locked=false;document.body.classList.remove('locked')}else exit()}
 })
@@ -277,13 +336,19 @@ if(!teacherRoute&&sessionStorage.getItem('vote-received')){
 }
 setInterval(async()=>{
  if(!token||busy||document.hidden||modal.open)return
+ if(audience){
+  const session=token
+  const x=await request('read').catch(e=>{notify(e.message)})
+  if(x&&session===token&&audience&&!busy&&!modal.open){d=x.data;render()}
+  return
+ }
  try{
  const old=token
  const pulse=await request('pulse')
- if(old!==token||busy||modal.open)return
- if(pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&['進度','投影'].includes(tab))){
+ if(old!==token||busy||modal.open||audience)return
+ if(pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&(audience||tab==='進度'))){
  const x=await request('read')
- if(old!==token||busy||modal.open||(!d.me&&!['進度','投影'].includes(tab)))return
+ if(old!==token||busy||modal.open||audience||(!d.me&&!(audience||tab==='進度')))return
  d=x.data;render()
  }
  }catch(e){notify(e.message)}
