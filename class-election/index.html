@@ -1,3 +1,37 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>班級自治｜幹部培育與交接</title><link rel="stylesheet" href="style.css?v=20261224service"></head>
-<body><header><b>班級自治　／　幹部培育與交接</b><div id="tools"></div></header><nav id="home"><a href="guide.html?dispatch=true" target="_blank" rel="noopener">查閱 31 種職務</a></nav><main id="main">正在開啟…</main><dialog id="modal"></dialog><div id="msg" role="status"></div><script src="pledges.js?v=20261224service"></script><script src="app.js?v=20261224service"></script><footer>研發設計：零柒老師 Selin</footer></body></html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>班級自治｜幹部培育與交接</title>
+  <script>
+    (function(){
+      try{
+        var t = localStorage.getItem('bio_hall3_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      }catch(e){}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=20261225v7">
+</head>
+<body>
+  <header>
+    <div class="brand-wrap">
+      <span class="hall-pill">🗳️ 班級自治 ‧ 雲端選舉</span>
+      <b>班級自治　／　幹部培育與交接</b>
+    </div>
+    <div id="tools"></div>
+  </header>
+  <nav id="home">
+    <a href="guide.html?dispatch=true" target="_blank" rel="noopener">📖 查閱 31 種職務</a>
+    <button type="button" class="theme-chip" data-act="toggleTheme" id="themeToggleBtn">🌙 深色</button>
+  </nav>
+  <main id="main">正在開啟…</main>
+  <dialog id="modal"></dialog>
+  <div id="msg" role="status"></div>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+  <script src="pledges.js?v=20261225v7"></script>
+  <script src="app.js?v=20261225v7"></script>
+  <footer>研發設計：<b>零柒老師 Selin</b> ｜ Copyright © 2026 Selin. All Rights Reserved.</footer>
+</body>
+</html>

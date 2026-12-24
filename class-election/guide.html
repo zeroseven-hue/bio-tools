@@ -1,10 +1,47 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<title>幹部與小老師選舉｜大廳三</title>
-<style>[hidden]{display:none!important}
-*{box-sizing:border-box}body{margin:0;background:#f0f9ff;color:#10274b;font:17px/1.65 "Microsoft JhengHei",sans-serif}header,main,footer{max-width:1100px;margin:auto;padding:16px}header div,form,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{justify-content:flex-start;margin-top:12px}header{border-bottom:1px solid #c3d9f1}a{color:#124baf;text-decoration:none;font-weight:bold}button,input,.link{font:inherit;padding:11px 16px;background:white;border-radius:12px;border:1px solid #bbd3ee;max-width:100%;min-width:0;color:#123562}button,.link{font-weight:bold;cursor:pointer}input{flex:1 1 230px}section,details{border-radius:18px;background:white;padding:20px;margin-bottom:16px;border:1px solid #d6e6f6}section:first-child{background:linear-gradient(120deg,#0f2b59,#1b53bb);color:white;padding:clamp(20px,4vw,42px)}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(25px,4vw,40px)}h2{font-size:22px}small{font-weight:bold}summary{font-weight:bold;cursor:pointer}#items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;align-items:start}#items details{margin:0}#items p{margin:10px 0}#items summary span{display:block;font-size:15px;color:#3c5775;font-weight:400;margin-top:6px}#items small{display:block;color:#174ea6}#filters{margin:16px 0}button[aria-pressed=true]{background:#2563eb;color:white}footer{font-size:14px}#error{margin:8px 0 0;color:#fff2ba}li{margin-bottom:10px}ul{padding-left:20px}
-
-.duty h2{font-size:1.6rem;margin:2px 0 16px}.duty small{color:#174d9a;font-weight:700}.duty h3,.duty h4{margin:12px 0 6px}.duty ul{padding-left:1.4em}.duty li{margin-bottom:8px}.duty .oath{background:#ecf4ff;border:0;border-left:4px solid #2563eb;border-radius:10px;padding:16px;margin:16px 0}.duty .oath h3{color:#144aa8;margin:0 0 6px}.duty .oath p{color:#10294a;margin:0;line-height:1.75}.dutyCard{width:100%;text-align:left;cursor:pointer}.dutyCard:hover,.dutyCard:focus-within{border-color:#2563eb;box-shadow:0 3px 12px #1d4ed81a}.dutyCard button{width:100%}dialog{max-height:88dvh;overscroll-behavior:contain}dialog button:disabled{cursor:not-allowed}dialog .row{margin-bottom:0}#home a{display:inline-block}dialog{width:min(560px,94vw);border:none;border-radius:16px;color:#10274b;padding:22px}dialog::backdrop{background:#0f244ab8}#items button{display:block;white-space:normal}#items button span{display:block;font-size:15px;color:#415570;font-weight:400}</style></head><body>
-<header><div><b>班級自治</b><a href="#roles">查閱職責 ↓</a></div></header>
-<main><section><h1>幹部與小老師職責</h1><a class="link" href="index.html?dispatch=true">回到選舉登入頁</a></section><h2 id="roles">認識 31 種職務</h2><p>點開職務查看工作細節與服務宣言。正式名額與實習安排以導師公布為準。</p><nav id="filters"></nav><div id="items"></div></main><footer>研發設計：零柒老師 Selin</footer>
-<script src="roles.js?v=20261223"></script><dialog id="dutyModal" aria-labelledby="dutyName"></dialog><script src="pledges.js?v=20261224p"></script><script src="entry.js?v=20261224p"></script></body></html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>幹部與小老師選舉｜31 種職務總覽</title>
+  <script>
+    (function(){
+      try{
+        var t = localStorage.getItem('bio_hall3_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      }catch(e){}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=20261225v7">
+</head>
+<body class="guide-page">
+  <header>
+    <div class="brand-wrap">
+      <span class="hall-pill">📖 職務百科</span>
+      <b>班級自治　／　31 種職務認識</b>
+    </div>
+    <div id="tools">
+      <a class="btn-link" href="index.html?dispatch=true">回到選舉登入頁</a>
+      <button type="button" class="theme-chip" id="guideThemeBtn">🌙 深色</button>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <small>CLASS COUNCIL ‧ 認識職務</small>
+      <h1>幹部與小老師職責</h1>
+      <p>點開任一職務即可查看工作細節與服務宣言。正式名額與實習安排以導師公布為準。</p>
+    </section>
+    <div class="filter-bar">
+      <nav id="filters" class="chip-bar" aria-label="職務分類篩選"></nav>
+      <input id="guideSearch" class="search-input" type="search" placeholder="🔎 搜尋職務名稱或工作內容…">
+    </div>
+    <div id="items" class="grid"></div>
+  </main>
+  <dialog id="dutyModal" aria-labelledby="dutyName"></dialog>
+  <footer>研發設計：<b>零柒老師 Selin</b> ｜ Copyright © 2026 Selin. All Rights Reserved.</footer>
+  <script src="roles.js?v=20261225v7"></script>
+  <script src="pledges.js?v=20261225v7"></script>
+  <script src="entry.js?v=20261225v7"></script>
+</body>
+</html>

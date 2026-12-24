@@ -1,3 +1,48 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>導師管理｜幹部與小老師選舉</title><link rel="stylesheet" href="style.css?v=20261224service"></head>
-<body data-teacher="true"><header><b>導師管理　／　班級自治</b><div id="tools"></div></header><nav id="home"><a href="guide.html?dispatch=true" target="_blank" rel="noopener">查閱 31 種職務</a></nav><main id="main">正在開啟…</main><dialog id="modal"></dialog><div id="msg" role="status"></div><script src="roles.js?v=20261224service"></script><script src="pledges.js?v=20261224service"></script><script src="app.js?v=20261224service"></script><footer>研發設計：零柒老師 Selin</footer></body></html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>導師管理｜幹部與小老師選舉</title>
+  <style id="zeroFlashGate">
+    html.gate-prelock, html.gate-prelock body { background:#0f172a !important; color:#f8fafc !important; overflow:hidden !important; }
+    html.gate-prelock header, html.gate-prelock #home, html.gate-prelock footer { display:none !important; }
+    html.gate-prelock main { min-height:100dvh; display:grid; place-items:center; padding:18px; }
+  </style>
+  <script>
+    (function(){
+      try{
+        var t = localStorage.getItem('bio_hall3_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      }catch(e){}
+      if (new URLSearchParams(location.search).get('manage') === '1') {
+        document.documentElement.classList.add('gate-prelock');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=20261225v7">
+</head>
+<body data-teacher="true">
+  <header>
+    <div class="brand-wrap">
+      <span class="hall-pill">🏛️ 大廳三 ‧ 班級自治與幹部選舉</span>
+      <b id="headerTitle">導師管理　／　班級自治</b>
+    </div>
+    <div id="tools"></div>
+  </header>
+  <nav id="home">
+    <a href="../index.html" class="hall-back">🛠️ 返回大廳三</a>
+    <a href="https://zeroseven-hue.github.io/bio-classroom/" class="hall-back">🏫 大廳四班經神器</a>
+    <a href="guide.html?dispatch=true" target="_blank" rel="noopener">📖 查閱 31 種職務</a>
+    <button type="button" class="theme-chip" data-act="toggleTheme" id="themeToggleBtn">🌙 深色</button>
+  </nav>
+  <main id="main">正在開啟…</main>
+  <dialog id="modal"></dialog>
+  <div id="msg" role="status"></div>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+  <script src="roles.js?v=20261225v7"></script>
+  <script src="pledges.js?v=20261225v7"></script>
+  <script src="app.js?v=20261225v7"></script>
+  <footer>研發設計：<b>零柒老師 Selin</b> ｜ Copyright © 2026 Selin. All Rights Reserved.</footer>
+</body>
+</html>
