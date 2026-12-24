@@ -32,15 +32,19 @@ async function request(action,data={}){
  }catch(e){throw Error(e.name==='AbortError'||e instanceof SyntaxError||e instanceof TypeError||!e.message?'未收到確認。請先重新整理核對狀態，勿連續送出。':e.message)}
  finally{clearTimeout(timer)}
 }
+const teacherPage=document.body.dataset.teacher==='true'
 function login(){
+ if(teacherPage){
+ main.innerHTML='<div class="login"><section class="hero"><small>班級自治　／　導師專用</small><h1>幹部與小老師選舉</h1><p>開放全班入場、管理實習與確認結果</p></section><section><h2>導師登入</h2><label>管理密碼<input id="code" type="password" inputmode="numeric" autocomplete="current-password" placeholder="請輸入導師管理密碼"></label>'+btn('登入管理頁','login','','go')+'</section></div>'
+ return
+ }
  $('tools').innerHTML=''
  main.innerHTML=`<div class="login"><section class="hero"><small>CLASS COUNCIL　／　班級自治</small><h1>幹部與小老師選舉</h1><p>認識職責　→　兩週實習　→　無記名投票</p></section>
- <section><h2>進入班級</h2><label>座號<select id="seat"><option value="">請選擇座號</option>${list(Array.from({length:30},(_,i)=>i+1),n=>opt(n,pad(n)))}${!dispatched?opt(0,'導師') : ''}</select></label><div id="choice"></div></section></div>`
+ <section><h2>進入班級</h2><label>座號<select id="seat"><option value="">請選擇座號</option>${list(Array.from({length:30},(_,i)=>i+1),n=>opt(n,pad(n)))}</select></label><div id="choice"></div></section></div>`
 }
 function choice(){
  const seat=val('seat')
- $('choice').innerHTML=!seat?'<p>請選自己的座號，再閱讀班級榮譽宣言。</p>':seat==='0'&&!dispatched?
- '<label>導師管理密碼<input id="code" type="password" autocomplete="off"></label>'+btn('導師登入','login','','go'):
+ $('choice').innerHTML=!seat?'<p>請選自己的座號，再閱讀班級榮譽宣言。</p>':
  `<div class="pledge"><h2>班級榮譽宣言</h2><p>有些同學總是默默收齊作業、提醒大家換教室。這些小事，讓我們的班級一天比一天更好。</p><p>我只用自己的座號，尊重每一位願意服務的同學。投票時，我會想想誰認真負責、願意幫忙。我不跟著起鬨，也不因為誰跟我比較好就投給他。</p><p>班級的榮譽，從我這一次誠實的選擇開始。</p></div>
  <label class="promise"><input id="pledge" type="checkbox"> 我是 ${pad(+seat)} 號，我願意遵守這份承諾。</label>
  <button class="go" data-act="login" disabled>我承諾，進入班級</button>`
@@ -161,11 +165,12 @@ async function act(action,id){
  let payload={id}
  switch(action){
  case 'login':{
- if(!val('seat'))throw Error('請選自己的座號')
- const seat=+val('seat')
+ if(!teacherPage&&!Number(val('seat')))throw Error('請選自己的座號')
+ const seat=teacherPage?0:+val('seat')
  if(seat&&!$('pledge')?.checked)throw Error('請先閱讀並勾選班級榮譽宣言')
  if(!seat&&!val('code'))throw Error('請輸入導師管理密碼')
- notify('正在連線至 Google 試算表，請稍候…');const x=await request('login',seat?{seat,pledge:true}:{seat,code:val('code')})
+ notify('正在連線至 Google 試算表，請稍候…');const x=await request(teacherPage?'teacherLogin':'login',teacherPage?{code:val('code')}:{seat,pledge:true})
+ if(!x.data||x.data.me!==seat)throw Error('登入身分不符，請重新整理')
  notify('');token=x.token;d=x.data;links=d.me?[]:[STUDENT_URL];qr=d.me?[]:[MATRIX];tab='';lastTouch=Date.now();render();timeout=setTimeout(exit,d.me?2399000:3599000);return}
  case 'exit':case 'nextStudent':if(confirm('確定清空此頁並登出？已儲存的紀錄會保留。'))exit();return
  case 'tab':tab=id;render();scrollTo(0,0);return
@@ -240,7 +245,7 @@ document.addEventListener('click',async e=>{
  busy=true;b.disabled=true;document.body.classList.add("busy")
  try{await act(b.dataset.act,b.dataset.id)}catch(err){notify(err.message)}finally{busy=false;b.disabled=false;document.body.classList.remove("busy")}
 })
-document.addEventListener('keydown',e=>{if(!d&&!modal.open&&e.key==='Enter'&&$('code'))$('main').querySelector('button').click()})
+document.addEventListener('keydown',e=>{if(teacherPage&&!d&&!modal.open&&e.key==='Enter'&&$('code'))$('main').querySelector('button').click()})
 document.addEventListener('visibilitychange',()=>{
  if(!d||tab==='投影')return
  if(document.hidden){modal.close();modal.innerHTML='';pending=null;document.body.classList.add('locked');locked=true}
@@ -250,7 +255,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)exit()})
 if(location.search.includes('reset=')||location.search.includes('fresh='))sessionStorage.removeItem('vote-received')
 if(location.search&&!dispatched)history.replaceState(null,'',location.pathname)
 login()
-choice()
+if(!teacherPage)choice()
 if(sessionStorage.getItem('vote-received')){
  sessionStorage.removeItem('vote-received')
  dialog('<h2>投票成功</h2><p>歸還平板前請關鬧鐘、清除個人照片並插好充電線。</p><p>選票已計入，已自動登出。可以把平板交給下一位。</p>'+btn('換下一位同學','close','','go'))
