@@ -220,3 +220,18 @@ function toggleTeacherPinLock() {
     setup();
   }
 })();
+
+document.addEventListener('DOMContentLoaded',()=>{
+ const dialog=document.getElementById('electionDispatch')
+ const copy=document.getElementById('copyElectionLink')
+ document.getElementById('electionShare').onclick=()=>{
+  copy.textContent='複製學生網址'
+  dialog.showModal()
+ }
+ document.getElementById('dismissElection').onclick=()=>dialog.close()
+ copy.onclick=async()=>{
+  const field=dialog.querySelector('input')
+  try{await navigator.clipboard.writeText(field.value);copy.textContent='已複製'}
+  catch{field.select();copy.textContent='請手動複製'}
+ }
+})

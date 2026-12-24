@@ -824,3 +824,23 @@ body {
 [data-theme="light"] .btn-collapse-toggle:hover {
   background: #dbeafe !important;
 }
+
+.card-election .card-actions{display:grid;grid-template-columns:1.18fr 1fr;gap:8px;margin-top:auto}
+.card-election .btn-launch{margin:0;padding:12px 3px;min-height:50px;font-size:clamp(13px,1.1vw,16px);font-family:inherit;cursor:pointer;white-space:nowrap}
+.card-election .election-qr{border:2px solid #078750;background:#effff6;color:#06633e}
+.card-election .btn-blue{background:#2563eb;color:white}
+#electionDispatch{margin:auto;border:0;border-radius:22px;background:white;color:#10274b;width:min(96vw,680px);max-height:96dvh;padding:22px;text-align:center}
+#electionDispatch::backdrop{background:#07152de6}
+#electionDispatch img{display:block;width:min(100%,57vh);margin:auto}
+#electionDispatch p{margin:8px 0;font-size:17px}
+#electionDispatch input{width:100%;padding:9px;border:1px solid #c2d5e9;color:#153769;background:#f0f7ff;border-radius:8px;text-align:center;font-size:16px}
+#electionDispatch button{border:0;border-radius:10px;padding:12px 16px;margin:10px 4px 0;font-size:16px;font-weight:700;cursor:pointer;background:#2563eb;color:white}
+#electionDispatch #dismissElection{background:#e1edff;color:#123973}
+#electionDispatch a{color:#1649ac;font-weight:bold}
+@media(max-width:410px){
+.category-section:has(.card-election) .category-body{padding:10px}
+.tools-grid:has(.card-election){grid-template-columns:minmax(0,1fr)}
+.card-election{padding:14px}
+.card-election .btn-launch{font-size:13px;white-space:normal}
+}
+.card-election .btn-launch{align-self:stretch;min-width:0}

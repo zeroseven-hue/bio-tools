@@ -4,3 +4,13 @@
 .pledge{background:#eff6ff;border-left:4px solid #2563eb;border-radius:10px;padding:16px;margin:12px 0}.pledge p{color:#173963}.pledge p:last-child{font-weight:700;margin:0}.promise{background:#ecfdf5;color:#115744;padding:14px;border-radius:12px;cursor:pointer;margin:16px 0}.login button:disabled{cursor:not-allowed;background:#536881;color:white;opacity:1}.login:has(.pledge){max-width:620px;margin:0 auto}#choice>p{margin:0}#choice:has(.pledge) button{min-height:54px}@media(max-width:600px){.login section{padding:16px}.login:has(.pledge) .hero{display:none}}
 
 .duty h2{font-size:1.6rem;margin:2px 0 16px}.duty small{color:#174d9a;font-weight:700}.duty h3,.duty h4{margin:12px 0 6px}.duty ul{padding-left:1.4em}.duty li{margin-bottom:8px}.duty .oath{background:#ecf4ff;border:0;border-left:4px solid #2563eb;border-radius:10px;padding:16px;margin:16px 0}.duty .oath h3{color:#144aa8;margin:0 0 6px}.duty .oath p{color:#10294a;margin:0;line-height:1.75}.dutyCard{width:100%;text-align:left;cursor:pointer}.dutyCard:hover,.dutyCard:focus-within{border-color:#2563eb;box-shadow:0 3px 12px #1d4ed81a}.dutyCard button{width:100%}dialog{max-height:88dvh;overscroll-behavior:contain}dialog button:disabled{cursor:not-allowed}dialog .row{margin-bottom:0}#home a{display:inline-block}
+
+#home[hidden]{display:none}
+body.gateScreen{background:#0f172a}
+.gateScreen header,.gateScreen #home,.gateScreen footer{display:none}
+.gateScreen main{min-height:100dvh;display:grid;place-items:center;padding:18px}
+.pinBox{width:min(100%,490px);text-align:center;padding:clamp(22px,5vw,40px);border-radius:26px;background:#1e293b;color:white;border:2px solid #38bdf8;box-shadow:0 25px 65px #0006}
+.lockIcon{font-size:54px}.pinBox h1{font-size:26px}.pinBox p{color:#cbd5e1}
+.pinBox #code{background:#0f172a;color:#38bdf8;border:2px solid #475569;text-align:center;letter-spacing:.35em;font-size:25px;margin:20px 0}
+.pinBox button{width:100%;background:linear-gradient(120deg,#0284c7,#0369a1);font-size:19px}
+.pinBox a{display:inline-block;color:#bae6fd;margin-top:18px}

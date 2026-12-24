@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>國中生物與課堂互動教學工具大廳 - bio-tools (大廳三)</title>
-  <link rel="stylesheet" href="style.css?v=2.1">
+  <link rel="stylesheet" href="style.css?v=20261224card">
   <!-- QRCode.js CDN for QR Code Generation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style id="zeroFlashPinShield">
@@ -283,10 +283,11 @@
               <div class="card-badge bg-blue">班級自治</div>
               <div class="card-icon">🗳️</div>
               <h3>幹部與小老師選舉</h3>
-              <p class="card-desc">先認識 31 種職務，再進入教室選舉系統。從志願報名、兩週實習到無記名投票，分階段完成交接。</p>
+              <p class="card-desc">派發 QR Code 讓學生掃描入班。老師可直接進入預覽學生畫面，或從預覽頁開啟導師管理。</p>
               <div class="card-tags"><span>職責查詢</span><span>實習評分</span><span>班級投票</span></div>
               <div class="card-actions">
-                <a href="class-election/teacher.html?v=20261224split" class="btn-launch btn-blue">🗳️ 進入選舉管理（導師）</a>
+                <button type="button" class="btn-launch election-qr" id="electionShare">📱 派發 QR Code</button>
+                <a href="class-election/teacher.html?v=20261224card" class="btn-launch btn-blue">🚀 直接進入</a>
               </div>
             </div>
 
@@ -417,7 +418,7 @@
 
     </div>
 
-  <script src="app.js?v=2.1_zf"></script>
+  <script src="app.js?v=20261224card"></script>
 
 
 
@@ -430,5 +431,13 @@
   </div>
 </footer>
 
+<dialog id="electionDispatch" aria-labelledby="dispatchTitle">
+    <h2 id="dispatchTitle">幹部與小老師選舉</h2>
+    <p>請用平板掃描，選擇自己的座號</p>
+    <img src="class-election/student-qr.svg" alt="選舉學生入口 QR Code">
+    <input readonly aria-label="學生網址" value="https://zeroseven-hue.github.io/bio-tools/class-election/?dispatch=true">
+    <div><button id="copyElectionLink">複製學生網址</button><button id="dismissElection">關閉</button></div>
+    <p>入班前，請導師先到 <a href="class-election/teacher.html?manage=1" target="_blank" rel="noopener">導師管理</a> 開放全班。</p>
+  </dialog>
 </body>
 </html>

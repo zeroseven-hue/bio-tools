@@ -22,6 +22,7 @@ function exit(){
  location.replace(location.pathname+(dispatched?'?dispatch=true':''))
 }
 async function request(action,data={}){
+ if(preview)throw Error('預覽不會送出資料')
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),42000)
  try{
  const res=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...data,action,token}),signal:controller.signal})
@@ -32,10 +33,17 @@ async function request(action,data={}){
  }catch(e){throw Error(e.name==='AbortError'||e instanceof SyntaxError||e instanceof TypeError||!e.message?'未收到確認。請先重新整理核對狀態，勿連續送出。':e.message)}
  finally{clearTimeout(timer)}
 }
-const teacherPage=document.body.dataset.teacher==='true'
+const teacherRoute=document.body.dataset.teacher==='true'
+const teacherPage=teacherRoute&&new URLSearchParams(location.search).get('manage')==='1'
+const preview=teacherRoute&&!teacherPage
+if(preview){
+ $('home').innerHTML='<strong>導師預覽 · 不會送出資料</strong><a href="teacher.html?manage=1">🔒 導師管理</a><a href="guide.html?dispatch=true" target="_blank" rel="noopener">查閱職責</a>'
+}
+if(teacherPage)document.body.classList.add('gateScreen')
 function login(){
  if(teacherPage){
- main.innerHTML='<div class="login"><section class="hero"><small>班級自治　／　導師專用</small><h1>幹部與小老師選舉</h1><p>開放全班入場、管理實習與確認結果</p></section><section><h2>導師登入</h2><label>管理密碼<input id="code" type="password" inputmode="numeric" autocomplete="current-password" placeholder="請輸入導師管理密碼"></label>'+btn('登入管理頁','login','','go')+'</section></div>'
+ main.innerHTML='<section class="pinBox"><div class="lockIcon">🔒</div><h1>班級選舉 安全鎖</h1><p>請輸入教師管理密碼，解鎖後即可開放全班或管理選舉。</p><input id="code" aria-label="教師管理密碼" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">'+btn('🔓 解鎖進入管理頁','login','','go')+'<a href="teacher.html">返回預覽</a></section>'
+ $('code').focus()
  return
  }
  $('tools').innerHTML=''
@@ -168,10 +176,16 @@ async function act(action,id){
  if(!teacherPage&&!Number(val('seat')))throw Error('請選自己的座號')
  const seat=teacherPage?0:+val('seat')
  if(seat&&!$('pledge')?.checked)throw Error('請先閱讀並勾選班級榮譽宣言')
+ if(preview){
+ d={title:'導師預覽',phase:1,me:seat,apps:[],students:Array.from({length:30},(_,i)=>({seat:i+1,name:'同學'+pad(i+1)})),roles:roles.map((r,i)=>({...r,id:'demo'+i,capacity:i===10?2:i===30?3:1}))}
+ $('tools').innerHTML=btn('重新預覽','exit')
+ main.innerHTML='<section class="hero"><small>導師預覽 · '+pad(seat)+' 號</small><h1>職務一覽</h1><p>可試看職責和服務宣言。預覽不會留下報名紀錄。</p></section>'+catalog()
+ scrollTo(0,0);return
+ }
  if(!seat&&!val('code'))throw Error('請輸入導師管理密碼')
  notify('正在連線至 Google 試算表，請稍候…');const x=await request(teacherPage?'teacherLogin':'login',teacherPage?{code:val('code')}:{seat,pledge:true})
  if(!x.data||x.data.me!==seat)throw Error('登入身分不符，請重新整理')
- notify('');token=x.token;d=x.data;links=d.me?[]:[STUDENT_URL];qr=d.me?[]:[MATRIX];tab='';lastTouch=Date.now();render();timeout=setTimeout(exit,d.me?2399000:3599000);return}
+ document.body.classList.remove('gateScreen');notify('');token=x.token;d=x.data;links=d.me?[]:[STUDENT_URL];qr=d.me?[]:[MATRIX];tab='';lastTouch=Date.now();render();timeout=setTimeout(exit,d.me?2399000:3599000);return}
  case 'exit':case 'nextStudent':if(confirm('確定清空此頁並登出？已儲存的紀錄會保留。'))exit();return
  case 'tab':tab=id;render();scrollTo(0,0);return
  case 'close':modal.close();modal.innerHTML='';pending=null;return
@@ -212,13 +226,14 @@ async function act(action,id){
  const v=val('v'+r.id);if(!v){$('v'+r.id).focus();throw Error('請選擇'+r.name+'或棄權')}
  payload.ballot[r.id]=+v
  }break}
- case 'confirm':{const x=pending;if(x.action==='vote'){if(!$('honor').checked)return;x.payload.honor=true}modal.close();modal.innerHTML='';pending=null;return save(x.action,x.payload)}
+ case 'confirm':{if(preview){pending=null;dialog('<h2>預覽完成</h2><p>沒有送出正式報名。</p>'+btn('返回職務清單','close'));return}
+ const x=pending;if(x.action==='vote'){if(!$('honor').checked)return;x.payload.honor=true}modal.close();modal.innerHTML='';pending=null;return save(x.action,x.payload)}
  }
  if(d.me&&action!=='read'){
  pending={action,payload}
  const labels={apply:'報名',cancel:'取消報名',decline:'婉拒推薦',up:'升為第一志願',recommend:'推薦同學',note:'新增紀錄',rate:'儲存評分',vote:'正式投票'}
  const desc=action==='vote'?list(Object.entries(payload.ballot),([key,n])=>`<p>${role(key).name}　${n?name(n):'棄權'}</p>`):`${role(payload.id)?.name||''} ${payload.target?name(payload.target):''}`
- dialog(`<h2>核對身分與內容</h2><p>${esc(d.title)}　座號與姓名：${name(d.me)}</p><h3>${labels[action]}</h3>${desc}${action==='vote'?'<label class="promise"><input id="honor" type="checkbox"> 我已認真想過每一票，依照同學的實際表現做選擇。</label>':''}<div class="row">${btn('返回修正','close')}${btn('確認送出','confirm','','go')}</div>`)
+ dialog(`<h2>核對身分與內容</h2><p>${esc(d.title)}　座號與姓名：${name(d.me)}</p><h3>${labels[action]}</h3>${desc}${action==='vote'?'<label class="promise"><input id="honor" type="checkbox"> 我已認真想過每一票，依照同學的實際表現做選擇。</label>':''}<div class="row">${btn('返回修正','close')}${btn(preview?'完成預覽':'確認送出','confirm','','go')}</div>`)
  if(action==='vote'){
  const send=modal.querySelector('[data-act="confirm"]')
  send.disabled=true
@@ -247,16 +262,16 @@ document.addEventListener('click',async e=>{
 })
 document.addEventListener('keydown',e=>{if(teacherPage&&!d&&!modal.open&&e.key==='Enter'&&$('code'))$('main').querySelector('button').click()})
 document.addEventListener('visibilitychange',()=>{
- if(!d||tab==='投影')return
+ if(preview||!d||tab==='投影')return
  if(document.hidden){modal.close();modal.innerHTML='';pending=null;document.body.classList.add('locked');locked=true}
  else if(locked){if(confirm('你是 '+name(d.me)+' 本人嗎？取消會清空畫面並登出。')){locked=false;document.body.classList.remove('locked')}else exit()}
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)exit()})
 if(location.search.includes('reset=')||location.search.includes('fresh='))sessionStorage.removeItem('vote-received')
-if(location.search&&!dispatched)history.replaceState(null,'',location.pathname)
+if(location.search&&!dispatched&&!teacherPage)history.replaceState(null,'',location.pathname)
 login()
 if(!teacherPage)choice()
-if(sessionStorage.getItem('vote-received')){
+if(!teacherRoute&&sessionStorage.getItem('vote-received')){
  sessionStorage.removeItem('vote-received')
  dialog('<h2>投票成功</h2><p>歸還平板前請關鬧鐘、清除個人照片並插好充電線。</p><p>選票已計入，已自動登出。可以把平板交給下一位。</p>'+btn('換下一位同學','close','','go'))
 }
