@@ -522,6 +522,83 @@ body.gateScreen { background: #0f172a !important; }
 .poster-card small { color: var(--primary); font-weight: 800; }
 .poster-card .winner-names { font-size: 1.18rem; font-weight: 800; color: var(--text); margin-top: 3px; }
 .poster-header { display: none; text-align: center; margin-bottom: 16px; }
+.quick-print-poster { display: none; }
+
+/* 現場舉手唱票模式 */
+#home a.mode-active { background: var(--primary); color: #ffffff; border-color: var(--primary-dark); }
+.quick-topbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; }
+.quick-topbar label { margin: 0; font-size: 14px; }
+.quick-topbar input { margin: 4px 0 0 !important; }
+.quick-layout {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr) 310px;
+  gap: 14px;
+  align-items: start;
+}
+.quick-role-list { display: flex; flex-direction: column; gap: 7px; max-height: 68vh; overflow-y: auto; padding-right: 2px; }
+.quick-role-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  min-height: 44px;
+  font-size: 15px;
+  background: var(--surface-soft);
+  color: var(--text);
+}
+.quick-role-btn .qbadge {
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  white-space: nowrap;
+}
+.quick-role-btn.active .qbadge { background: rgba(255,255,255,0.22); color: #ffffff; }
+.quick-seat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 7px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 4px;
+  margin-top: 8px;
+}
+.quick-seat-btn {
+  min-height: 40px;
+  padding: 5px 6px;
+  font-size: 14px;
+  background: var(--surface-soft);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quick-seat-btn.selected { background: var(--primary); color: #fff; border-color: var(--primary-dark); }
+.quick-cand-row {
+  border: 1.5px solid var(--border-soft);
+  border-radius: 13px;
+  padding: 11px 12px;
+  background: var(--surface-soft);
+  margin: 8px 0;
+}
+.quick-cand-row.winner { border: 2px solid #16a34a; background: var(--ok-bg); }
+.quick-cand-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vote-stepper { display: inline-flex; align-items: center; gap: 5px; }
+.vote-stepper button { min-height: 36px; min-width: 38px; padding: 4px 10px; font-size: 16px; }
+.vote-stepper input { width: 68px !important; margin: 0 !important; padding: 5px 6px; text-align: center; font-weight: 800; }
+.vote-bar-track { height: 9px; border-radius: 999px; background: var(--border-soft); overflow: hidden; margin: 8px 0 4px; }
+.vote-bar-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); border-radius: 999px; transition: width 0.2s ease; }
+.quick-summary-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.quick-summary-table th, .quick-summary-table td { border: 1px solid var(--border-soft); padding: 6px 8px; text-align: left; }
+.quick-summary-table th { background: var(--primary-soft); color: var(--text); }
+@media (max-width: 1080px) {
+  .quick-layout { grid-template-columns: 1fr; }
+  .quick-role-list { max-height: 240px; }
+}
 
 .next-student-bar {
   text-align: center;
@@ -552,6 +629,8 @@ body.gateScreen { background: #0f172a !important; }
   body { background: #ffffff !important; color: #000000 !important; font-size: 13px; }
   main { padding: 0 !important; }
   .poster-header { display: block !important; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; }
+  .quick-print-poster { display: block !important; }
+  .quick-screen-only { display: none !important; }
   .poster-header h1 { color: #0f294a; font-size: 24px; margin: 0 0 4px; }
   .poster-group { margin: 10px 0; break-inside: avoid-page; }
   .poster-group h3 { color: #0f294a; border-left-color: #1e3a8a; margin: 6px 0 8px; font-size: 16px; }

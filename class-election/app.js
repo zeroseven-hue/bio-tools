@@ -86,11 +86,306 @@ async function request(action,data={}){
 
 const teacherRoute=document.body.dataset.teacher==='true'
 const teacherPage=teacherRoute&&new URLSearchParams(location.search).get('manage')==='1'
-const preview=teacherRoute&&!teacherPage
+const quickPage=teacherRoute&&!teacherPage&&new URLSearchParams(location.search).get('quick')==='1'
+const preview=teacherRoute&&!teacherPage&&!quickPage
 if(preview){
-  $('home').innerHTML='<a href="../index.html" class="hall-back">🛠️ 返回大廳三</a><strong>導師預覽 · 不會送出資料</strong><a href="teacher.html?manage=1">🔒 導師管理</a><a href="guide.html?dispatch=true" target="_blank" rel="noopener">📖 查閱職責</a><button type="button" class="theme-chip" data-act="toggleTheme" id="themeToggleBtn">🌙 深色</button>'
+  const linksEl=$('home')?.querySelectorAll('a')
+  linksEl?.forEach(a=>{if(a.getAttribute('href')==='teacher.html')a.classList.add('mode-active')})
 }
 if(teacherPage)document.body.classList.add('gateScreen')
+
+// ---- 現場舉手唱票模式（原 cadre-election 無縫整合） ----
+const QUICK_STATE_KEY='bio_election_quick_state_v1'
+let quickState=null
+function migrateLegacyRoster(){
+  if(Object.keys(localNames).length)return
+  try{
+    const old=JSON.parse(localStorage.getItem('yg_student_roster')||'null')
+    if(old&&typeof old==='object'&&Object.keys(old).length){
+      const map={}
+      for(const [k,v] of Object.entries(old)){
+        const s=parseInt(k,10)
+        if(s>=1&&s<=45&&String(v||'').trim())map[String(s)]=String(v).trim()
+      }
+      if(Object.keys(map).length)saveLocalNames(map)
+    }
+  }catch{}
+}
+function loadQuickState(){
+  migrateLegacyRoster()
+  let st=null
+  try{st=JSON.parse(localStorage.getItem(QUICK_STATE_KEY)||'null')}catch{}
+  if(!st||typeof st!=='object'){
+    let oldAbsent=''
+    try{oldAbsent=localStorage.getItem('yg_absent_seats')||''}catch{}
+    st={className:'701',maxSeat:30,skipSeats:oldAbsent,catFilter:'班級幹部',activeIdx:0,records:{},caps:{}}
+  }
+  st.records=st.records||{}
+  st.caps=st.caps||{}
+  return st
+}
+function saveQuickState(){
+  try{localStorage.setItem(QUICK_STATE_KEY,JSON.stringify(quickState))}catch{}
+}
+function quickRoleKey(r){return r.name}
+function quickDefaultCap(r){
+  if(r.name==='國文小老師')return 2
+  if(r.name==='收發長（表單、聯絡簿）')return 3
+  return 1
+}
+function quickCap(r){
+  const k=quickRoleKey(r)
+  return quickState.caps[k]||quickDefaultCap(r)
+}
+function quickRec(r){
+  const k=quickRoleKey(r)
+  if(!quickState.records[k])quickState.records[k]={candidates:[],winners:[]}
+  return quickState.records[k]
+}
+function quickName(seat){
+  const n=localNames[String(seat)]
+  return n?`${pad(seat)}號 ${esc(n)}`:`${pad(seat)}號`
+}
+function parseQuickSkip(){
+  return (quickState.skipSeats||'').split(/[,，、\s]+/).map(x=>parseInt(x,10)).filter(n=>n>=1&&n<=45)
+}
+function quickPosterGroup(title,arr){
+  if(!arr.length)return ''
+  return `<div class="poster-group"><h3>${title}（${arr.length} 項）</h3><div class="poster-grid">${list(arr,r=>{
+    const rec=quickRec(r)
+    const ws=rec.winners||[]
+    return `<div class="poster-card"><small>${esc(r.name)} · ${quickCap(r)} 名</small><div class="winner-names">${ws.length?ws.map(quickName).join('、'):'尚未選出'}</div></div>`
+  })}</div></div>`
+}
+function renderQuickMode(){
+  syncThemeBtn()
+  const hTitle=$('headerTitle')
+  if(hTitle)hTitle.textContent='現場舉手唱票　／　班級幹部與小老師遴選'
+  $('home').querySelectorAll('a').forEach(a=>a.classList.toggle('mode-active',a.getAttribute('href')==='teacher.html?quick=1'))
+  $('tools').innerHTML=btn('🔐 本機名冊','qRosterModal','','sm-btn')+btn('🎉 彩帶','confetti','','sm-btn')+btn('🖨️ 列印 A4 公告','print','','go sm-btn')
+  const allRoles=roles
+  const cats=['班級幹部','科目小老師','收發長','全部']
+  const filtered=allRoles.filter(r=>quickState.catFilter==='全部'||r.cat===quickState.catFilter)
+  if(quickState.activeIdx>=filtered.length)quickState.activeIdx=0
+  const activeRole=filtered[quickState.activeIdx]||allRoles[0]
+  const rec=quickRec(activeRole)
+  const cap=quickCap(activeRole)
+  const skipSet=new Set(parseQuickSkip())
+  const totalVotes=rec.candidates.reduce((s,c)=>s+(Number(c.count)||0),0)
+  const seatButtons=[]
+  for(let s=1;s<=quickState.maxSeat;s++){
+    if(skipSet.has(s))continue
+    const sel=rec.candidates.some(c=>c.seat===s)
+    seatButtons.push(`<button type="button" class="quick-seat-btn ${sel?'selected':''}" data-act="qToggleSeat" data-id="${s}" title="${quickName(s)}">${quickName(s)}</button>`)
+  }
+  const candRows=rec.candidates.length?rec.candidates.map(c=>{
+    const cnt=Number(c.count)||0
+    const pct=totalVotes?Math.round(cnt/totalVotes*100):0
+    const isWin=(rec.winners||[]).includes(c.seat)
+    return `<div class="quick-cand-row ${isWin?'winner':''}">
+      <div class="quick-cand-top">
+        <strong>${quickName(c.seat)} ${isWin?'🏆 當選':''}</strong>
+        <div class="vote-stepper">
+          ${btn('−','qStepVote',c.seat+':-1','sm-btn')}
+          <input type="number" min="0" value="${cnt}" data-qvote="${c.seat}" aria-label="${c.seat}號票數">
+          ${btn('+1','qStepVote',c.seat+':1','go sm-btn')}
+        </div>
+        <div class="row" style="margin:0;gap:6px">
+          ${btn(isWin?'取消當選':'👑 設當選','qToggleWin',c.seat,isWin?'sm-btn':'sm-btn go')}
+          ${btn('✕','qToggleSeat',c.seat,'sm-btn danger')}
+        </div>
+      </div>
+      <div class="vote-bar-track"><div class="vote-bar-fill" style="width:${pct}%"></div></div>
+      <div class="row" style="margin:0;justify-content:space-between">
+        <small>得票：<b>${cnt}</b> 票（${pct}%）</small>
+        <input type="text" data-qnote="${c.seat}" value="${esc(c.note||'')}" placeholder="備註（例：同分抽籤）" style="width:min(210px,100%);margin:0;padding:4px 8px;font-size:13px">
+      </div>
+    </div>`
+  }).join(''):'<p><small>請先點擊上方座號加入候選人。</small></p>'
+
+  const summaryRows=allRoles.filter(r=>quickState.catFilter==='全部'||r.cat===quickState.catFilter||quickRec(r).winners.length).map(r=>{
+    const rr=quickRec(r)
+    const ws=rr.winners||[]
+    const wText=ws.length?ws.map(s=>{
+      const c=rr.candidates.find(x=>x.seat===s)
+      return quickName(s)+(c&&c.count?` (${c.count}票)`:'')
+    }).join('、'):'<span style="opacity:.6">未產生</span>'
+    return `<tr><td><b>${esc(r.name)}</b></td><td>${wText}</td></tr>`
+  }).join('')
+
+  main.innerHTML=`
+  <div class="quick-print-poster">
+    <div class="poster-header" style="display:block">
+      <h1>${esc(quickState.className)} 班　幹部與小老師當選名單</h1>
+      <p>公告日期：${new Date().toLocaleDateString('zh-TW')}　｜　班級自治現場遴選公告</p>
+    </div>
+    ${quickPosterGroup('🏅 班級幹部',allRoles.filter(r=>r.cat==='班級幹部'))}
+    ${quickPosterGroup('📚 各科小老師',allRoles.filter(r=>r.cat==='科目小老師'))}
+    ${quickPosterGroup('📬 收發長',allRoles.filter(r=>r.cat!=='班級幹部'&&r.cat!=='科目小老師'))}
+  </div>
+  <div class="quick-screen-only">
+    <section class="hero">
+      <small>LIVE VOTE　／　免平板現場舉手即時唱票</small>
+      <h1>班級幹部與小老師遴選（現場模式）</h1>
+      <p>所有資料自動保存在本機瀏覽器。若要讓學生用平板無記名實習投票，請點上方「🔒 雲端無記名管理」。</p>
+    </section>
+    <section class="quick-topbar">
+      <label>班級<input id="qClassName" value="${esc(quickState.className)}"></label>
+      <label>最大座號<input id="qMaxSeat" type="number" min="1" max="45" value="${quickState.maxSeat}"></label>
+      <label>缺號（逗號分隔）<input id="qSkipSeats" value="${esc(quickState.skipSeats)}" placeholder="例: 15, 24"></label>
+      <div class="row" style="margin:0;gap:6px">
+        ${btn('🔐 編輯本機名冊','qRosterModal','','sm-btn')}
+        ${btn('🗑️ 清空重選','qResetAll','','danger sm-btn')}
+      </div>
+    </section>
+    <nav class="chip-bar" aria-label="職務分類">
+      ${list(cats,c=>{
+        const cnt=allRoles.filter(r=>c==='全部'||r.cat===c).length
+        return btn(`${c} (${cnt})`,'qFilterCat',c,quickState.catFilter===c?'active':'')
+      })}
+    </nav>
+    <div class="quick-layout">
+      <article>
+        <h3>選擇職務</h3>
+        <div class="quick-role-list">${list(filtered,(r,i)=>{
+          const rr=quickRec(r)
+          const badge=rr.winners.length?rr.winners.map(pad).join(','):(rr.candidates.length?rr.candidates.length+'人候選':'未選')
+          return `<button type="button" class="quick-role-btn ${i===quickState.activeIdx?'active':''}" data-act="qPickRole" data-id="${i}"><span>${esc(r.name)}</span><span class="qbadge">${badge}</span></button>`
+        })}</div>
+      </article>
+      <article>
+        <div class="row" style="margin:0;justify-content:space-between">
+          <h2 style="margin:0">${esc(activeRole.name)}</h2>
+          <div class="row" style="margin:0;gap:6px">
+            <small>應選</small>
+            ${btn('−','qCapStep','-1','sm-btn')}
+            <b>${cap} 名</b>
+            ${btn('+','qCapStep','1','sm-btn')}
+            ${btn('📖 職責與宣言','qShowDuty','','sm-btn')}
+          </div>
+        </div>
+        <p style="margin-top:6px"><small>${esc(activeRole.summary)}</small></p>
+        <h3>1. 點選座號加入／取消候選人</h3>
+        <div class="quick-seat-grid">${seatButtons.join('')}</div>
+        <hr style="border:none;border-top:1px solid var(--border-soft);margin:14px 0">
+        <div class="row" style="margin:0;justify-content:space-between">
+          <h3 style="margin:0">2. 即時唱票（總計 ${totalVotes} 票）</h3>
+          ${rec.candidates.length?btn('⚡ 依最高票選出當選人','qAutoWin','','go sm-btn'):''}
+        </div>
+        <div>${candRows}</div>
+      </article>
+      <article>
+        <h3>當選總覽與匯出</h3>
+        <div style="max-height:46vh;overflow-y:auto;margin-bottom:12px">
+          <table class="quick-summary-table"><thead><tr><th>職務</th><th>當選者</th></tr></thead><tbody>${summaryRows}</tbody></table>
+        </div>
+        <div style="display:grid;gap:8px">
+          ${btn('🖨️ 列印 A4 教室公告海報','print','','go')}
+          ${btn('📥 下載完整名單 (CSV/Excel)','qDownloadCsv')}
+          ${btn('📄 下載文字紀錄 (TXT)','qDownloadTxt')}
+        </div>
+      </article>
+    </div>
+  </div>`
+}
+function quickActiveRole(){
+  const filtered=roles.filter(r=>quickState.catFilter==='全部'||r.cat===quickState.catFilter)
+  return filtered[quickState.activeIdx]||roles[0]
+}
+function quickDownloadCsv(){
+  const rows=[['班級','分類','職務','應選名額','當選座號與姓名','得票數','備註']]
+  for(const r of roles){
+    const rec=quickRec(r)
+    const ws=rec.winners||[]
+    const wText=ws.map(s=>quickName(s).replace(/&[^;]+;/g,'')).join('、')||'未選出'
+    const votes=ws.map(s=>rec.candidates.find(c=>c.seat===s)?.count??0).join('/')
+    const notes=ws.map(s=>rec.candidates.find(c=>c.seat===s)?.note||'').filter(Boolean).join('；')
+    rows.push([quickState.className,r.cat,r.name,quickCap(r),wText,votes,notes])
+  }
+  const body=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+body],{type:'text/csv'}));a.download=`${quickState.className}班_幹部與小老師當選名單.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+function quickDownloadTxt(){
+  let txt=`${quickState.className} 班　幹部與小老師當選名單\n=================================\n\n`
+  for(const r of roles){
+    const rec=quickRec(r)
+    if(!rec.winners.length&&r.cat!=='班級幹部')continue
+    const wText=rec.winners.length?rec.winners.map(s=>{
+      const c=rec.candidates.find(x=>x.seat===s)
+      return `${pad(s)}號${localNames[String(s)]?' '+localNames[String(s)]:''}${c&&c.count?'('+c.count+'票)':''}`
+    }).join('、'):'未選出'
+    txt+=`【${r.name}】：${wText}\n`
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));a.download=`${quickState.className}班_幹部名單.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+function handleQuickAction(action,id){
+  switch(action){
+    case 'toggleTheme':toggleTheme();return true
+    case 'confetti':launchConfetti();return true
+    case 'print':print();return true
+    case 'close':modal.close();modal.innerHTML='';return true
+    case 'qFilterCat':quickState.catFilter=id;quickState.activeIdx=0;saveQuickState();renderQuickMode();return true
+    case 'qPickRole':quickState.activeIdx=+id;saveQuickState();renderQuickMode();return true
+    case 'qShowDuty':dialog(dutyBody(quickActiveRole())+'<div class="row">'+btn('關閉','close','','go')+'</div>');return true
+    case 'qCapStep':{
+      const r=quickActiveRole(),k=quickRoleKey(r)
+      quickState.caps[k]=Math.min(5,Math.max(1,quickCap(r)+(+id)))
+      saveQuickState();renderQuickMode();return true
+    }
+    case 'qToggleSeat':{
+      const s=+id,rec=quickRec(quickActiveRole())
+      const idx=rec.candidates.findIndex(c=>c.seat===s)
+      if(idx>=0){rec.candidates.splice(idx,1);rec.winners=rec.winners.filter(x=>x!==s)}
+      else rec.candidates.push({seat:s,count:0,note:''})
+      saveQuickState();renderQuickMode();return true
+    }
+    case 'qStepVote':{
+      const [s,delta]=id.split(':')
+      const c=quickRec(quickActiveRole()).candidates.find(x=>x.seat===+s)
+      if(c)c.count=Math.max(0,(Number(c.count)||0)+(+delta))
+      saveQuickState();renderQuickMode();return true
+    }
+    case 'qToggleWin':{
+      const s=+id,r=quickActiveRole(),rec=quickRec(r)
+      if(rec.winners.includes(s))rec.winners=rec.winners.filter(x=>x!==s)
+      else{rec.winners.push(s);launchConfetti()}
+      saveQuickState();renderQuickMode();return true
+    }
+    case 'qAutoWin':{
+      const r=quickActiveRole(),rec=quickRec(r),cap=quickCap(r)
+      if(!rec.candidates.length)return true
+      const sorted=[...rec.candidates].sort((a,b)=>(Number(b.count)||0)-(Number(a.count)||0)||a.seat-b.seat)
+      rec.winners=sorted.slice(0,cap).map(c=>c.seat)
+      saveQuickState();renderQuickMode();launchConfetti();notify(`🏆 已選出最高票前 ${rec.winners.length} 名！`);return true
+    }
+    case 'qRosterModal':{
+      const text=Object.entries(localNames).sort((a,b)=>+a[0]-+b[0]).map(([s,n])=>pad(s)+' '+n).join('\n')
+      dialog(`<h2>🔐 編輯本機學生名冊</h2><p>僅保存於本機瀏覽器，與雲端模式共用。支援「一行一個姓名」、「座號 姓名」或「座號,姓名」。</p><textarea rows="10" id="qRosterInput" placeholder="01 王小明&#10;02 陳小美">${esc(text)}</textarea><div class="row">${btn('取消','close')}${btn('💾 儲存名冊','qSaveRoster','','go')}</div>`)
+      return true
+    }
+    case 'qSaveRoster':{
+      const raw=val('qRosterInput'),map={}
+      raw.split(/\r?\n/).forEach((line,idx)=>{
+        const t=line.trim();if(!t)return
+        const m=t.match(/^(\d{1,2})[\s,，\t]+(.+)$/)
+        if(m&&+m[1]>=1&&+m[1]<=45){if(m[2].trim()!=='缺號')map[String(+m[1])]=m[2].trim()}
+        else if(t!=='缺號'&&idx<45)map[String(idx+1)]=t
+      })
+      saveLocalNames(map)
+      modal.close();modal.innerHTML=''
+      notify(`✅ 已儲存 ${Object.keys(map).length} 位本機姓名`)
+      renderQuickMode();return true
+    }
+    case 'qResetAll':{
+      if(!confirm('確定清空所有現場唱票候選人與當選紀錄？本機姓名名冊會保留。'))return true
+      quickState.records={}
+      saveQuickState();renderQuickMode();notify('已清空重選');return true
+    }
+    case 'qDownloadCsv':quickDownloadCsv();return true
+    case 'qDownloadTxt':quickDownloadTxt();return true
+  }
+  return false
+}
 
 function login(){
   syncThemeBtn()
@@ -115,6 +410,15 @@ document.addEventListener('change',e=>{
   if(e.target.id==='seat')choice()
   if(e.target.id==='pledge'){const b=$('choice')?.querySelector('button');if(b)b.disabled=!e.target.checked}
   if(e.target.id==='localCsvFile')importLocalCsv(e.target.files?.[0])
+  if(quickPage&&quickState){
+    if(e.target.id==='qClassName'){quickState.className=e.target.value.trim()||'701';saveQuickState()}
+    if(e.target.id==='qMaxSeat'){quickState.maxSeat=Math.min(45,Math.max(1,+e.target.value||30));saveQuickState();renderQuickMode()}
+    if(e.target.id==='qSkipSeats'){quickState.skipSeats=e.target.value;saveQuickState();renderQuickMode()}
+    if(e.target.dataset?.qvote){
+      const c=quickRec(quickActiveRole()).candidates.find(x=>x.seat===+e.target.dataset.qvote)
+      if(c){c.count=Math.max(0,+e.target.value||0);saveQuickState();renderQuickMode()}
+    }
+  }
 })
 
 function importLocalCsv(file){
@@ -856,10 +1160,15 @@ document.addEventListener('input',e=>{
     rateDraft[key]={values:getDraftValues(key),text:e.target.value,dirty:true}
     dirtyRates=true
   }
+  if(quickPage&&quickState&&e.target.dataset?.qnote){
+    const c=quickRec(quickActiveRole()).candidates.find(x=>x.seat===+e.target.dataset.qnote)
+    if(c){c.note=e.target.value;saveQuickState()}
+  }
 })
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-act]')||e.target.closest('.dutyCard')?.querySelector('button[data-act=duty]')
   if(!b||busy)return
+  if(quickPage&&handleQuickAction(b.dataset.act,b.dataset.id))return
   busy=true;b.disabled=true;document.body.classList.add('busy')
   try{await act(b.dataset.act,b.dataset.id)}catch(err){notify(err.message)}finally{busy=false;b.disabled=false;document.body.classList.remove('busy')}
 })
@@ -874,11 +1183,16 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pageshow',e=>{if(e.persisted)exit()})
 if(location.search.includes('reset=')||location.search.includes('fresh='))sessionStorage.removeItem('vote-received')
 if(location.search&&!dispatched&&!teacherPage)history.replaceState(null,'',location.pathname)
-login()
-if(!teacherPage)choice()
-if(!teacherRoute&&sessionStorage.getItem('vote-received')){
-  sessionStorage.removeItem('vote-received')
-  dialog('<h2>🎉 投票成功</h2><p>歸還平板前請關鬧鐘、清除個人照片並插好充電線。</p><p>選票已計入，已自動登出。可以把平板交給下一位。</p>'+btn('換下一位同學','close','','go'))
+if(quickPage){
+  quickState=loadQuickState()
+  renderQuickMode()
+}else{
+  login()
+  if(!teacherPage)choice()
+  if(!teacherRoute&&sessionStorage.getItem('vote-received')){
+    sessionStorage.removeItem('vote-received')
+    dialog('<h2>🎉 投票成功</h2><p>歸還平板前請關鬧鐘、清除個人照片並插好充電線。</p><p>選票已計入，已自動登出。可以把平板交給下一位。</p>'+btn('換下一位同學','close','','go'))
+  }
 }
 setInterval(async()=>{
   if(!token||busy||document.hidden||modal.open||dirtyRates)return
