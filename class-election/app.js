@@ -15,7 +15,7 @@ const seats=(arr,selected)=>list(arr,n=>opt(n,name(n),selected===n))
 const pill=(x,w=false)=>`<span class="pill ${w?'wait':''}">${x}</span>`
 const val=id=>$(id).value.trim()
 function notify(t){clearTimeout(notice);$('msg').textContent=t;notice=setTimeout(()=>$('msg').textContent='',5500)}
-function dialog(html){modal.innerHTML=html;if(!modal.open)modal.showModal()}
+function dialog(html){modal.innerHTML=html;if(!modal.open)modal.showModal();modal.scrollTop=0}
 function exit(){
  const old=token;token='';d=null;clearTimeout(timeout);document.body.className='';modal.close();modal.innerHTML='';main.innerHTML='';$('tools').innerHTML=''
  if(old)fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'logout',token:old}),keepalive:true}).catch(()=>{})
@@ -27,7 +27,7 @@ async function request(action,data={}){
  const res=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...data,action,token}),signal:controller.signal})
  if(!res.ok)throw Error()
  const obj=await res.json()
- if(obj.retry&&!data.retried)return request(action,{...data,retried:true});if(obj.error){if(obj.error==='請重新登入')exit();throw new Error(obj.error)}
+ if(obj.retry&&!data.retried)return request(action,{...data,retried:true});if(obj.error){if(obj.error==='請重新登入'||(d?.me&&obj.error.includes('本節已結束')))exit();throw new Error(obj.error)}
  return obj
  }catch(e){throw Error(e.name==='AbortError'||e instanceof SyntaxError||e instanceof TypeError||!e.message?'未收到確認。請先重新整理核對狀態，勿連續送出。':e.message)}
  finally{clearTimeout(timer)}
@@ -35,24 +35,46 @@ async function request(action,data={}){
 function login(){
  $('tools').innerHTML=''
  main.innerHTML=`<div class="login"><section class="hero"><small>CLASS COUNCIL　／　班級自治</small><h1>幹部與小老師選舉</h1><p>認識職責　→　兩週實習　→　無記名投票</p></section>
- <section><h2>進入班級</h2><label>座號<select id="seat"><option value="">請選擇座號</option>${list(Array.from({length:30},(_,i)=>i+1),n=>opt(n,pad(n)))}${!dispatched?opt(0,'導師') : ''}</select></label><label>個人登入碼<input id="code" type="password"  autocomplete="off" placeholder="請輸入導師發給你的登入碼"></label>${btn('登入','login','','go')}<p>共用平板請先確認座號，使用後記得登出。</p></section></div>`
+ <section><h2>進入班級</h2><label>座號<select id="seat"><option value="">請選擇座號</option>${list(Array.from({length:30},(_,i)=>i+1),n=>opt(n,pad(n)))}${!dispatched?opt(0,'導師') : ''}</select></label><div id="choice"></div></section></div>`
 }
+function choice(){
+ const seat=val('seat')
+ $('choice').innerHTML=!seat?'<p>請選自己的座號，再閱讀班級榮譽宣言。</p>':seat==='0'&&!dispatched?
+ '<label>導師管理密碼<input id="code" type="password" autocomplete="off"></label>'+btn('導師登入','login','','go'):
+ `<div class="pledge"><h2>班級榮譽宣言</h2><p>有些同學總是默默收齊作業、提醒大家換教室。這些小事，讓我們的班級一天比一天更好。</p><p>我只用自己的座號，尊重每一位願意服務的同學。投票時，我會想想誰認真負責、願意幫忙。我不跟著起鬨，也不因為誰跟我比較好就投給他。</p><p>班級的榮譽，從我這一次誠實的選擇開始。</p></div>
+ <label class="promise"><input id="pledge" type="checkbox"> 我是 ${pad(+seat)} 號，我願意遵守這份承諾。</label>
+ <button class="go" data-act="login" disabled>我承諾，進入班級</button>`
+}
+document.addEventListener('change',e=>{
+ if(e.target.id==='seat')choice()
+ if(e.target.id==='pledge')$('choice').querySelector('button').disabled=!e.target.checked
+})
 function render(){
  const a=!d.me,p=d.phase
  $('tools').innerHTML=name(d.me)+btn('更新','read')+btn('登出','exit')
- const tabs=a?['進度','名單設定','登入條','推薦審核','輪值','評分','結算','投影']:['我的任務','職務一覽',...(p===1?['推薦同學']:[])]
+ const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算','投影']:['我的任務','職務一覽',...(p===1?['推薦同學']:[])]
  $('home').hidden=tab==='投影';if(!tabs.includes(tab))tab=tabs[0]
  if(tab==='投影'){$('tools').innerHTML=btn('結束投影','exit');main.innerHTML=`<section class="hero"><h1>${esc(d.title)}　${phases[p]}</h1><p>${hints[p]}</p></section>`+(p===7?announcement():`<section><h2>已報名 ${new Set(d.apps.map(x=>x.seat)).size} 人　已投票 ${d.voted.length} 人</h2>${weights()}</section>`+entrances());return}
  main.innerHTML=`<section class="hero"><small>${esc(d.title)}　／　${p+1} OF 8</small><h1>${phases[p]}</h1><p>${hints[p]}</p>${weights()}</section><nav>${list(tabs,t=>btn(t,'tab',t,t===tab?'active':''))}</nav><div id="content"></div>`+(submitted&&d.me?'<section><button id="btnNextStudentInline" data-act="nextStudent">換下一位同學（清空平板）</button></section>':'')
- $('content').innerHTML=({'進度':overview,'名單設定':setup,'登入條':codes,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'我的任務':tasks,'職務一覽':catalog,'推薦同學':recommend})[tab]()
+ $('content').innerHTML=({'進度':overview,'名單設定':setup,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'我的任務':tasks,'職務一覽':catalog,'推薦同學':recommend})[tab]()
 }
 function weights(){return `<small>投票 ${d.weights[0]}%　原股長或代理 ${d.weights[1]}%　導師 ${d.weights[2]}%　｜　最多兼任 ${d.limit} 項</small>`}
 function catalog(){
- return `<p>可報名 1 個班級幹部及 2 個小老師或收發長。多人職務依名額決定是否競選。</p><div class="grid">${list(d.roles,r=>`<article>${pill(r.cat)} ${r.capacity} 名<h2>${r.name}</h2><p>${r.summary}</p>${rules(r)}</article>`)}</div>`
+ return `<p>可報名 1 個班級幹部及 2 個小老師或收發長。多人職務依名額決定是否競選。</p><div class="grid">${list(d.roles,r=>`<article class="dutyCard">${pill(r.cat)} ${r.capacity} 名<h2>${r.name}</h2><p>${r.summary}</p>${rules(r)}</article>`)}</div>`
 }
 function rules(r){
- const applied=people(r).includes(d.me)
- return `<details><summary>查看職責${applied?' · 已報名':''}</summary>${r.rules}${[1,2].includes(d.phase)&&!applied?`<label><input type="checkbox" id="read${r.id}"> 我已讀完並願意承擔</label>${btn('報名實習','apply',r.id,'go')}`:''}</details>`
+ return btn(people(r).includes(d.me)?'已報名 · 重溫服務宣言':'查看職責與服務宣言','duty',r.id)
+}
+function showDuty(r){
+ const apply=[1,2].includes(d.phase)&&!people(r).includes(d.me)
+ const accept=apply?'<label class="promise"><input type="checkbox" id="read'+r.id+'"> 我已讀完「'+r.name+'」的職責，願意在兩週實習中做到這份承諾。</label>':''
+ dialog(dutyBody(r)+accept+'<div class="row">'+btn('返回','close')+(apply?btn('遵守宣言，報名實習','apply',r.id,'go'):'')+'</div>')
+ modal.scrollTop=0
+ if(apply){
+ const button=modal.querySelector('[data-act="apply"]')
+ button.disabled=true
+ $('read'+r.id).onchange=()=>button.disabled=!$('read'+r.id).checked
+ }
 }
 function tasks(){
  const p=d.phase
@@ -78,7 +100,7 @@ function grading(){
 function vote(){
  const races=d.roles.filter(race)
  if(d.voted||!races.length)return `<section>${d.voted?'已收到你的選票。':'本屆沒有需要投票的職務。'}${btn('清空並換下一位','nextStudent')}</section>`
- return `<section><h2>共 ${races.length} 項</h2><p>每項一票，不能投自己。系統核對投票資格，只保存累計票數和已投座號。送出後不能修改。</p>${list(races,r=>`<label>${r.name}（選出 ${r.capacity} 名）<select id="v${r.id}">${opt('','請選擇')}${seats(people(r).filter(n=>n!==d.me))}${opt(0,'棄權／觀察不足')}</select></label>`)}${btn('檢查選票','vote','','go')}</section>`
+ return `<section><h2>共 ${races.length} 項</h2><p>每項一票，不能投自己。請回想這兩週，有誰準時完成工作、主動幫忙？如果沒有機會觀察，可以選擇棄權。送出後不能修改。</p>${list(races,r=>`<label>${r.name}（選出 ${r.capacity} 名）<select id="v${r.id}">${opt('','請選擇')}${seats(people(r).filter(n=>n!==d.me))}${opt(0,'棄權／觀察不足')}</select></label>`)}${btn('檢查選票','vote','','go')}</section>`
 }
 function announcement(){return `<div class="grid">${list(d.roles,r=>`<article><small>${r.name}</small><h2>${d.final[r.id]?.winners.map(name).join('、')||'從缺'}</h2></article>`)}</div>`}
 
@@ -90,18 +112,20 @@ function required(r){
 function overview(){
  const p=d.phase,applied=new Set(d.apps.map(a=>a.seat)),vacant=d.roles.filter(r=>!people(r).length)
  const radar=p>=5?new Set(d.voted):applied
- return `<section><h2>雲端選舉控制台</h2><p>學生網址　${links.join('　')||'本機試用'}</p>${list(phases,(v,i)=>i===p?pill('● '+v):`<small> ${v} </small>`)}
- <div class="row">${p<7?btn('進入'+phases[p+1],'next','','go'):btn('檢視結果','tab','結算')}${p===2?btn('重新開放推薦','reopen'):''}${[5,6].includes(p)?btn('全班重新投票','revote','','danger'):''}${btn('匯出 CSV','csv')}${btn('另開新屆','new','','danger')}</div><p>${p===0?'請先核對名單、名額、現任股長和權重。預設使用座號代稱，可直接發放登入條。':p===5?'有效票門檻為每職務 '+d.min+' 票。請確認缺席補投完成後再結算。':'切換階段前請先檢查進度。'}</p></section>
+ return `<section><h2>雲端選舉控制台</h2>
+ <div class="row">${d.openUntil>Date.now()?pill('已開放至 '+new Date(d.openUntil).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}))+btn('提前關閉','gate','close','danger')+btn('再開放 50 分鐘','gate','open'):pill('學生入口已關閉',true)+btn('開放全班 50 分鐘','gate','open','go')}</div>
+ <p>學生只需選座號並勾選宣言。請在場監督，結束時關閉入口。</p><p>學生網址　${links.join('　')||'本機試用'}</p>${list(phases,(v,i)=>i===p?pill('● '+v):`<small> ${v} </small>`)}
+ <div class="row">${p<7?btn('進入'+phases[p+1],'next','','go'):btn('檢視結果','tab','結算')}${p===2?btn('重新開放推薦','reopen'):''}${[5,6].includes(p)?btn('全班重新投票','revote','','danger'):''}${btn('匯出 CSV','csv')}${btn('另開新屆','new','','danger')}</div><p>${p===0?'請先核對名單、名額、現任股長和權重。學生選擇座號並承諾後進入，請在場協助核對。':p===5?'有效票門檻為每職務 '+d.min+' 票。請確認缺席補投完成後再結算。':'切換階段前請先檢查進度。'}</p></section>
  <div class="grid">${list([['已報名',applied.size],['已投票',d.voted.length],['競爭職務',d.roles.filter(race).length],['推薦待審',d.rec.filter(x=>!x.approved&&!x.response).length],['推薦待回覆',d.rec.filter(x=>x.approved&&!x.response).length],['無人報名',vacant.length]],([label,count])=>`<article>${label}<div class="big">${count}</div></article>`)}</div>
  <section><h2>${p>=5?'投票':'報名'}進度 · ${radar.size} / ${d.students.length}</h2><p>點座號標記或取消缺席。缺席不影響補投資格。</p><div class="row">${list(d.students,s=>btn(name(s.seat)+(d.absent.includes(s.seat)?' 缺席':'')+(radar.has(s.seat)?' ✓':' 待處理'),'absence',s.seat,radar.has(s.seat)?'active':''))}</div></section>
  <section><h2>招募與交接</h2><p>尚缺人選　${vacant.map(r=>r.name).join('、')||'無'}</p>${list(d.roles.filter(r=>people(r).length),r=>`<p>${r.name} ${pill(race(r)?'競爭':'直接實習',race(r))}　${people(r).map(name).join('、')}${race(r)?'　評分人 '+required(r).map(name).join('、'):''}</p>`)}</section>
  <details><summary>階段紀錄</summary>${list(d.log,([time,k])=>`<p>${new Date(time).toLocaleString()}　${phases[k]||k}</p>`)}</details>`
 }
 function setup(){
- return `<section><h2>班級與規則</h2><p>僅職務認識期可修改。若換班或換屆，請先從進度頁另開新屆。</p><label>班級與學期<input id="title" value="${esc(d.title)}"></label><h3>全班 30 個座位 · 已啟用 ${d.students.length} 人</h3><p>備用座號不發登入碼，不納入投票人數。按下備用座號後請儲存全部設定。停用時從下方名單刪除該行。</p><div class="row">${list(Array.from({length:30},(_,i)=>i+1).filter(n=>!d.students.some(s=>s.seat===n)),n=>d.phase===0?btn('啟用 '+pad(n),'reserve',n):pill('備用 '+pad(n)))||'所有座號均已啟用'}</div><label>每行一位，座號與代稱間留空格<textarea rows="9" id="roster">${list(d.students,s=>pad(s.seat)+' '+esc(s.name)+'\n')}</textarea></label><div class="grid">${list(['全班投票 %','原股長或代理 %','導師 %','每人兼任上限（1–3）','每職務最低有效票（不含棄權）'],(s,i)=>`<label>${s}<input type="number" id="num${i}" value="${[...d.weights,d.limit,d.min][i]}"></label>`)}</div><p>現任多人採平均。現任參選或無現任時由導師代評，可在輪值頁指定其他代理。導師兼代理時同一份評分占兩項權重。</p></section>
+ return `<section><h2>班級與規則</h2><p>僅職務認識期可修改。若換班或換屆，請先從進度頁另開新屆。</p><label>班級與學期<input id="title" value="${esc(d.title)}"></label><h3>全班 30 個座位 · 已啟用 ${d.students.length} 人</h3><p>備用座號無法進入，不納入投票人數。按下備用座號後請儲存全部設定。停用時從下方名單刪除該行。</p><div class="row">${list(Array.from({length:30},(_,i)=>i+1).filter(n=>!d.students.some(s=>s.seat===n)),n=>d.phase===0?btn('啟用 '+pad(n),'reserve',n):pill('備用 '+pad(n)))||'所有座號均已啟用'}</div><label>每行一位，座號與代稱間留空格<textarea rows="9" id="roster">${list(d.students,s=>pad(s.seat)+' '+esc(s.name)+'\n')}</textarea></label><div class="grid">${list(['全班投票 %','原股長或代理 %','導師 %','每人兼任上限（1–3）','每職務最低有效票（不含棄權）'],(s,i)=>`<label>${s}<input type="number" id="num${i}" value="${[...d.weights,d.limit,d.min][i]}"></label>`)}</div><p>現任多人採平均。現任參選或無現任時由導師代評，可在輪值頁指定其他代理。導師兼代理時同一份評分占兩項權重。</p></section>
  <div class="grid">${list(d.roles,r=>`<article><h3>${r.name}</h3><label>現任座號，逗號分隔<input id="cur${r.id}" value="${r.current.join(',')}"></label><label>當選名額（1–5）<input type="number" id="cap${r.id}" value="${r.capacity}"></label></article>`)}</div>${d.phase===0?btn('儲存全部設定','setup','','go'):''}`
 }
-function codes(){return `<section><h2>個人登入條</h2><p>請停止投影後再顯示。個別發放，切勿公開整張名單。</p>${btn('顯示登入條','codes')}</section>`}
+
 function review(){return `<section>理由核准後會給被推薦人閱讀。請先排除不適當內容和可辨識推薦人的資訊。</section><div class="grid">${list(d.rec,x=>`<article><h3>${name(x.to)} · ${role(x.id).name}</h3><p>${name(x.from)} 推薦</p><p>${esc(x.text)}</p>${pill(x.response||(x.approved?'待回覆':'待審'),!x.response)}${!x.response&&[1,2].includes(d.phase)?`<div class="row">${!x.approved?btn('核准','allow',x.key):''}${btn('撤回','deny',x.key)}</div>`:''}</article>`)||'尚無推薦'}</div>`}
 function plans(){
  return `<p>競爭職務須先填輪值。可依實際上課日或課次修改，另留補實習時間。評分人請見進度頁。</p><div class="grid">${list(d.roles.filter(r=>people(r).length),r=>`<article><h3>${r.name}</h3><p>${people(r).map(name).join('、')}</p><label>實習與交接安排<textarea rows="6" maxlength="800" id="plan${r.id}">${esc(r.plan)}</textarea></label>${btn('產生十次輪值','auto',r.id)}<label>原股長評分安排<select id="proxy${r.id}">${opt('','自動迴避')}${seats([0,...d.students.map(a=>a.seat).filter(n=>!people(r).includes(n))],r.proxy)}</select></label>${[3,4].includes(d.phase)?btn('儲存安排','plan',r.id,'go'):''}${list(people(r),n=>`<details><summary>${name(n)} 的實習紀錄</summary>${notes(r,n)||'尚無紀錄'}</details>`)}</article>`)||'等待學生報名'}</div>`
@@ -137,18 +161,18 @@ async function act(action,id){
  let payload={id}
  switch(action){
  case 'login':{
- if(!val('seat')||!val('code'))throw Error('請選座號並輸入登入碼')
- notify('正在連線至 Google 試算表，請稍候…');const x=await request('login',{seat:+val('seat'),code:val('code')})
- notify('');token=x.token;d=x.data;links=d.me?[]:[STUDENT_URL];qr=d.me?[]:[MATRIX];tab='';lastTouch=Date.now();render();timeout=setTimeout(exit,2399000);return}
+ if(!val('seat'))throw Error('請選自己的座號')
+ const seat=+val('seat')
+ if(seat&&!$('pledge')?.checked)throw Error('請先閱讀並勾選班級榮譽宣言')
+ if(!seat&&!val('code'))throw Error('請輸入導師管理密碼')
+ notify('正在連線至 Google 試算表，請稍候…');const x=await request('login',seat?{seat,pledge:true}:{seat,code:val('code')})
+ notify('');token=x.token;d=x.data;links=d.me?[]:[STUDENT_URL];qr=d.me?[]:[MATRIX];tab='';lastTouch=Date.now();render();timeout=setTimeout(exit,d.me?2399000:3599000);return}
  case 'exit':case 'nextStudent':if(confirm('確定清空此頁並登出？已儲存的紀錄會保留。'))exit();return
  case 'tab':tab=id;render();scrollTo(0,0);return
  case 'close':modal.close();modal.innerHTML='';pending=null;return
  case 'csv':csv();return
  case 'print':print();return
- case 'codes':{
- const x=await request('codes')
- $('content').innerHTML=`<div class="row">${btn('列印','print')}${btn('收起','tab','登入條')}</div><div class="grid">${list(x.codes,s=>`<div class="slip">${esc(d.title)}　${name(s.seat)}<br>個人登入碼　<b>${s.code}</b><br>${esc(links[0])} ${btn('補發','renew',s.seat)}</div>`)}</div>`;return}
- case 'renew':if(!confirm('舊碼將失效，確定補發？'))return;payload.target=+id;break
+ case 'gate':payload.open=id==='open';if(!payload.open&&!confirm('要立刻關閉學生操作嗎？尚未送出的內容將無法儲存。'))return;break
  case 'reserve':{
  const lines=val('roster').split(/\r?\n/).filter(Boolean)
  if(!lines.some(line=>parseInt(line,10)===+id))lines.push(pad(id)+' 同學'+pad(id))
@@ -158,11 +182,11 @@ async function act(action,id){
  case 'setup':{
  const nums=Array.from({length:5},(_,i)=>+val('num'+i))
  payload={title:val('title'),roster:val('roster'),weights:nums.slice(0,3),limit:nums[3],min:nums[4],roles:d.roles.map(r=>({current:val('cur'+r.id).split(/[,，、\s]+/).filter(Boolean).map(Number),capacity:+val('cap'+r.id)}))}
- if(!confirm('儲存後學生須重新登入，異動的姓名或座號須重新領碼。'))return;break}
+ if(!confirm('儲存後學生須重新登入。'))return;break}
  case 'next':if(!confirm('確定結束「'+phases[d.phase]+'」並進入「'+phases[d.phase+1]+'」？\n'+(['設定將鎖定。','停止新增推薦。','鎖定所有志願。','請確認已完成兩週實習。','評分將鎖定。','尚有 '+(d.students.length-d.voted.length)+' 人未投，結算後不能補投。','將對全班公開當選名單。'][d.phase])))return;payload.phase=d.phase;break
  case 'revote':case 'new':{
  const word=action==='new'?'另開新屆':'重新投票'
- payload.confirm=await destructiveConfirm(word,action==='new'?'封存本屆，所有學生重新領碼。':'本輪全部選票和結算將清除。')
+ payload.confirm=await destructiveConfirm(word,action==='new'?'封存本屆，關閉本節學生操作。':'本輪全部選票和結算將清除。')
  if(payload.confirm!==word)return;break}
  case 'absence':payload.target=+id;break
  case 'allow':case 'deny':payload={key:id,allow:action==='allow'};action='review';break
@@ -172,7 +196,8 @@ async function act(action,id){
  box.value=Array.from({length:Math.max(10,ns.length)},(_,i)=>'第 '+(i+1)+' 次　'+pad(ns[i%ns.length])+' 號').join('\n');return}
  case 'plan':payload.plan=val('plan'+id);payload.proxy=val('proxy'+id)===''?null:+val('proxy'+id);break
  case 'decide':payload.winners=Array.from(document.querySelectorAll('input[name="'+id+'"]:checked'),x=>+x.value);payload.reason=val('why'+id);break
- case 'apply':if(!$('read'+id).checked)throw Error('請勾選已讀並願意承擔');payload.read=true;break
+ case 'duty':showDuty(role(id));return
+ case 'apply':if(!$('read'+id).checked)throw Error('請勾選已讀並願意承擔');payload.read=true;payload.promise=id;break
  case 'recommend':payload={target:+val('target'),id:val('job'),text:val('reason')};if(!payload.target||!payload.text)throw Error('請選人並填寫理由');break
  case 'note':payload.text=val('note'+id);if(!payload.text)throw Error('請填寫紀錄');break
  case 'rate':payload={id:id.split(':')[0],target:+id.split(':')[1],values:Array.from({length:5},(_,i)=>val(id+'_'+i)),text:val(id+'text')};if(payload.values.includes(''))throw Error('請完成五項觀察再儲存');payload.values=payload.values.map(Number);break
@@ -182,13 +207,18 @@ async function act(action,id){
  const v=val('v'+r.id);if(!v){$('v'+r.id).focus();throw Error('請選擇'+r.name+'或棄權')}
  payload.ballot[r.id]=+v
  }break}
- case 'confirm':{const x=pending;modal.close();modal.innerHTML='';pending=null;return save(x.action,x.payload)}
+ case 'confirm':{const x=pending;if(x.action==='vote'){if(!$('honor').checked)return;x.payload.honor=true}modal.close();modal.innerHTML='';pending=null;return save(x.action,x.payload)}
  }
  if(d.me&&action!=='read'){
  pending={action,payload}
  const labels={apply:'報名',cancel:'取消報名',decline:'婉拒推薦',up:'升為第一志願',recommend:'推薦同學',note:'新增紀錄',rate:'儲存評分',vote:'正式投票'}
  const desc=action==='vote'?list(Object.entries(payload.ballot),([key,n])=>`<p>${role(key).name}　${n?name(n):'棄權'}</p>`):`${role(payload.id)?.name||''} ${payload.target?name(payload.target):''}`
- dialog(`<h2>核對身分與內容</h2><p>${esc(d.title)}　座號與姓名：${name(d.me)}</p><h3>${labels[action]}</h3>${desc}<div class="row">${btn('返回修正','close')}${btn('確認送出','confirm','','go')}</div>`)
+ dialog(`<h2>核對身分與內容</h2><p>${esc(d.title)}　座號與姓名：${name(d.me)}</p><h3>${labels[action]}</h3>${desc}${action==='vote'?'<label class="promise"><input id="honor" type="checkbox"> 我已認真想過每一票，依照同學的實際表現做選擇。</label>':''}<div class="row">${btn('返回修正','close')}${btn('確認送出','confirm','','go')}</div>`)
+ if(action==='vote'){
+ const send=modal.querySelector('[data-act="confirm"]')
+ send.disabled=true
+ $('honor').onchange=()=>{send.disabled=!$('honor').checked}
+ }
  return
  }
  await save(action,payload)
@@ -206,20 +236,21 @@ async function save(action,payload){
  else notify(action==='read'?'已更新':'已儲存')
 }
 document.addEventListener('click',async e=>{
- const b=e.target.closest('button[data-act]');if(!b||busy)return
+ const b=e.target.closest('button[data-act]')||e.target.closest('.dutyCard')?.querySelector('button[data-act=duty]');if(!b||busy)return
  busy=true;b.disabled=true;document.body.classList.add("busy")
  try{await act(b.dataset.act,b.dataset.id)}catch(err){notify(err.message)}finally{busy=false;b.disabled=false;document.body.classList.remove("busy")}
 })
-document.addEventListener('keydown',e=>{if(!d&&e.key==='Enter'&&$('code'))$('main').querySelector('button').click()})
+document.addEventListener('keydown',e=>{if(!d&&!modal.open&&e.key==='Enter'&&$('code'))$('main').querySelector('button').click()})
 document.addEventListener('visibilitychange',()=>{
  if(!d||tab==='投影')return
- if(document.hidden){if(tab==='登入條')render();modal.close();modal.innerHTML='';pending=null;document.body.classList.add('locked');locked=true}
+ if(document.hidden){modal.close();modal.innerHTML='';pending=null;document.body.classList.add('locked');locked=true}
  else if(locked){if(confirm('你是 '+name(d.me)+' 本人嗎？取消會清空畫面並登出。')){locked=false;document.body.classList.remove('locked')}else exit()}
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)exit()})
 if(location.search.includes('reset=')||location.search.includes('fresh='))sessionStorage.removeItem('vote-received')
 if(location.search&&!dispatched)history.replaceState(null,'',location.pathname)
 login()
+choice()
 if(sessionStorage.getItem('vote-received')){
  sessionStorage.removeItem('vote-received')
  dialog('<h2>投票成功</h2><p>歸還平板前請關鬧鐘、清除個人照片並插好充電線。</p><p>選票已計入，已自動登出。可以把平板交給下一位。</p>'+btn('換下一位同學','close','','go'))
@@ -245,7 +276,7 @@ function entrances(){
 }
 
 
-if(dispatched)document.querySelector('#home a').hidden=true
+
 
 let lastTouch=Date.now()
 for(const event of ['pointerdown','input','keydown','touchstart'])document.addEventListener(event,()=>{lastTouch=Date.now()})
