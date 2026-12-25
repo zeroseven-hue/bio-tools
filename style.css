@@ -825,7 +825,7 @@ body {
   background: #dbeafe !important;
 }
 
-.card-election .card-actions{display:grid;grid-template-columns:1.18fr 1fr;gap:8px;margin-top:auto}
+.card-election .card-actions{display:grid;grid-template-columns:1fr 1.18fr;gap:8px;margin-top:auto}
 .card-election .btn-launch{margin:0;padding:12px 3px;min-height:50px;font-size:clamp(13px,1.1vw,16px);font-family:inherit;cursor:pointer;white-space:nowrap}
 .card-election .election-qr{border:2px solid #078750;background:#effff6;color:#06633e}
 .card-election .btn-blue{background:#2563eb;color:white}
