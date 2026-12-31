@@ -69,7 +69,6 @@ function exit(){
   location.replace(location.pathname+(dispatched?'?dispatch=true':''))
 }
 async function request(action,data={}){
-  if(preview&&action==='teacherLogin')data.test35=true
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),42000)
   try{
     const res=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...data,action,token}),signal:controller.signal})
@@ -86,13 +85,8 @@ async function request(action,data={}){
 }
 
 const teacherRoute=document.body.dataset.teacher==='true'
-const teacherPage=teacherRoute&&new URLSearchParams(location.search).get('manage')==='1'
-const quickPage=teacherRoute&&!teacherPage&&new URLSearchParams(location.search).get('quick')==='1'
-const preview=teacherRoute&&!teacherPage&&!quickPage
-if(preview){
-  const linksEl=$('home')?.querySelectorAll('a')
-  linksEl?.forEach(a=>{if(a.getAttribute('href')==='teacher.html')a.classList.add('mode-active')})
-}
+const quickPage=teacherRoute&&new URLSearchParams(location.search).get('quick')==='1'
+const teacherPage=teacherRoute&&!quickPage
 if(teacherPage)document.body.classList.add('gateScreen')
 
 // ---- 現場舉手唱票模式（原 cadre-election 無縫整合） ----
@@ -390,12 +384,8 @@ function handleQuickAction(action,id){
 
 function login(){
   syncThemeBtn()
-  if(preview){
-    main.innerHTML='<div class="login"><section class="hero"><small>導師專用 · 獨立測試</small><h1>35 號報名測試</h1><p>只開放 35 號，不會開放全班。用學生 QR Code 登入並送出報名，再回來核對結果。</p></section><section><label>導師管理密碼<input id="code" type="password" inputmode="numeric" autocomplete="off"></label>'+btn('進入測試管理','login','','go')+'<p><a href="teacher.html?manage=1">正式上課請進入雲端無記名管理</a></p></section></div>'
-    return
-  }
   if(teacherPage){
-    main.innerHTML='<section class="pinBox"><div class="lockIcon">🔒</div><h1>班級選舉 安全鎖</h1><p>請輸入教師管理密碼，解鎖後即可開放全班或管理選舉。</p><input id="code" aria-label="教師管理密碼" type="password" inputmode="numeric" autocomplete="off" placeholder="請輸入密碼">'+btn('🔓 解鎖進入管理頁','login','','go')+'<a href="teacher.html">35 號報名測試</a></section>'
+    main.innerHTML='<section class="pinBox"><div class="lockIcon">🔒</div><h1>班級選舉 安全鎖</h1><p>請輸入教師管理密碼，解鎖後即可開放全班或管理選舉。</p><input id="code" aria-label="教師管理密碼" type="password" inputmode="numeric" autocomplete="off" placeholder="請輸入密碼">'+btn('🔓 解鎖進入管理頁','login','','go')+'<p>35 號與全班共用開放時間，測試報名單獨顯示。</p></section>'
     $('code')?.focus()
     return
   }
@@ -491,14 +481,6 @@ function showClass(){
 
 function render(){
   syncThemeBtn()
-  if(preview){
-    const open=d.openUntil>Date.now()
-    $('tools').innerHTML=btn('更新','read')+btn('登出','exit')
-    main.innerHTML='<div class="login"><section><h1>35 號報名測試</h1><p>獨立測試區 · 不計入全班人數、志願或票數。</p>'+
-      (open?'<strong>測試報名已開放至 '+new Date(d.openUntil).toLocaleTimeString('zh-TW')+'</strong><p>用另一台裝置掃碼，選 35 號並輸入導師密碼。請勿在投影時輸入。</p><img src="student-qr.svg" width="250" style="max-width:100%" alt="學生入班 QR Code"><p><a target="_blank" rel="noopener" href="'+STUDENT_URL+'">在此裝置開啟學生頁</a></p>'+btn('關閉測試','gate','close','danger'):btn('開放 35 號測試 50 分鐘','gate','open','go'))+
-      '</section><section><h2>35 號的雲端報名紀錄</h2><p>'+(d.apps.map(a=>esc(role(a.id).name)).join('、')||'尚無報名')+'</p>'+btn('更新報名紀錄','read')+'<p>重新登入會保留測試紀錄。可在學生頁的「我的任務」取消報名。</p></section></div>'
-    return
-  }
   const a=!d.me,p=d.phase
   $('home').hidden=audience
   document.body.classList.toggle('audience',audience)
@@ -703,6 +685,7 @@ function overview(){
   return `<section><h2>雲端選舉控制台</h2>
   <div class="row">${d.openUntil>Date.now()?pill('已開放至 '+new Date(d.openUntil).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}))+btn('提前關閉','gate','close','danger')+btn(p===0?'立即開放報名 50 分鐘':'再開放 50 分鐘','gate','open',p===0?'go':''):pill('學生入口已關閉',true)+btn(p===0?'開放全班 50 分鐘（含報名）':'開放全班 50 分鐘','gate','open','go')}</div>
   <p>${p===0?'<strong>按上方按鈕即可同時開放入班與報名，看到「報名已開放」後再派發 QR Code。</strong>':p<=2&&d.openUntil>Date.now()?'<strong>報名已開放。學生掃碼入班後，按「瀏覽職務與報名」選擇職務。</strong>':'學生只需選座號並勾選宣言。'}請在場監督，結束時關閉入口。</p><p>學生網址　${links.join('　')||'本機試用'}</p>
+  <aside id="test35" class="serviceTip"><strong>35 號測試報名 · 不列入正式統計</strong><p>${(d.test35||[]).map(id=>esc(role(id)?.name||id)).join('、')||'尚無測試報名'}</p>開放全班後，掃大廳三的學生 QR Code，選 35 號並輸入導師密碼。${btn('更新報名紀錄','read')}</aside>
   <div style="margin:8px 0">${list(phases,(v,i)=>i===p?pill('● '+v):`<small> ${v} </small>`)}</div>
   <div class="row">
     ${p>0?btn('⏪ 退回'+phases[p-1],'prev'):''}
