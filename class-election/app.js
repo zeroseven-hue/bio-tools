@@ -397,7 +397,7 @@ function choice(){
   const seat=val('seat')
   if(!$('choice'))return
   $('choice').innerHTML=!seat?'<p>請選自己的座號，再閱讀班級榮譽宣言。</p>':
-  `${+seat===35?'<label>35 號測試驗證<input id="testPin" type="password" autocomplete="off" inputmode="numeric"></label>':''}<div class="pledge"><h2>班級榮譽宣言</h2><p>有些同學總是默默收齊作業、提醒大家換教室。這些小事，讓我們的班級一天比一天更好。</p><p>我只用自己的座號，尊重每一位願意服務的同學。投票時，我會想想誰認真負責、願意幫忙。我不跟著起鬨，也不因為誰跟我比較好就投給他。</p><p>班級的榮譽，從我這一次誠實的選擇開始。</p></div>
+  `${+seat===35?'<label>35 號專用 · 請輸入導師管理密碼<input id="testPin" type="password" autocomplete="off" inputmode="numeric"></label>':''}<div class="pledge"><h2>班級榮譽宣言</h2><p>有些同學總是默默收齊作業、提醒大家換教室。這些小事，讓我們的班級一天比一天更好。</p><p>我只用自己的座號，尊重每一位願意服務的同學。投票時，我會想想誰認真負責、願意幫忙。我不跟著起鬨，也不因為誰跟我比較好就投給他。</p><p>班級的榮譽，從我這一次誠實的選擇開始。</p></div>
   <label class="promise"><input id="pledge" type="checkbox"> 我是 ${pad(+seat)} 號，我願意遵守這份承諾。</label>
   <button type="button" class="go" data-act="login" disabled>我承諾，進入班級</button>`
 }
@@ -487,7 +487,7 @@ function render(){
   const hTitle=$('headerTitle')
   if(a&&hTitle)hTitle.textContent=audience?'學生觀課　／　班級自治':'導師管理　／　班級自治'
   if(a&&audience){showClass();return}
-  $('tools').innerHTML=(a?btn('切換學生觀課','view','','go'):pill(name(d.me),false,'pill-info'))+btn('更新','read')+btn('登出','exit')
+  $('tools').innerHTML=(a?btn('派發學生 QR Code','displayQR')+btn('切換學生觀課','view','','go'):pill(name(d.me),false,'pill-info'))+btn('更新','read')+btn('登出','exit')
   const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算','公告']:['我的任務','職務一覽',...(p===1&&d.me!==35?['推薦同學']:[])]
   if(!tabs.includes(tab))tab=tabs[0]
   main.innerHTML=`<section class="hero"><small>${esc(d.title)}　／　${p+1} OF 8</small><h1>${phases[p]}</h1><p>${hints[p]}</p>${weights()}</section><nav class="no-print">${list(tabs,t=>btn(t,'tab',t,t===tab?'active':''))}</nav><div id="content"></div>`+(submitted&&d.me?'<section class="next-student-bar no-print"><p>已完成操作！共用平板請交給下一位同學前先清空畫面。</p><button type="button" class="go" id="btnNextStudentInline" data-act="nextStudent">🔄 換下一位同學（清空平板）</button></section>':'')
@@ -702,12 +702,13 @@ function overview(){
       <h2 style="margin:0">${p>=5?'投票':'報名'}進度 · ${radar.size} / ${d.students.length}</h2>
       ${btn('📋 複製未完成座號提醒 ('+missingSeats.length+')','copyMissing','','sm-btn')}
     </div>
-    <p>點座號可標記或取消「缺席」。缺席不影響補投資格。</p>
-    <div class="seat-matrix">${list(d.students,s=>{
+    <p>每 30 秒自動更新，也可以按上方「更新」。點座號可標記或取消「缺席」。缺席不影響補投資格。</p>
+    <div class="seat-matrix ${p<5?'showWishes':''}">${list(d.students,s=>{
       const abs=d.absent.includes(s.seat)
       const done=radar.has(s.seat)
       const badge=p>=5?(done?'✓ 已投':abs?'缺席':'未投'):(done?`✓ 已報(${appCountOf(s.seat)})`:abs?'缺席':'待報名')
-      return btn(`${name(s.seat)}<small style="color:inherit;font-weight:600">${badge}</small>`,'absence',s.seat,(done?'active ':'')+(abs?'seat-absent':''))
+      const wishes=p<5&&done?list(d.apps.filter(a=>a.seat===s.seat),(a,i)=>'<span class="seatWish">'+(i+1)+'. '+esc(role(a.id).name)+'</span>'):''
+      return btn(`${name(s.seat)}<small style="color:inherit;font-weight:600">${badge}</small>${wishes}`,'absence',s.seat,(done?'active ':'')+(abs?'seat-absent':''))
     })}</div>
   </section>
   <section><h2>招募與交接</h2><p>尚缺人選　${vacant.map(r=>r.name).join('、')||'無'}</p>${list(d.roles.filter(r=>people(r).length),r=>`<p>${r.name} ${pill(race(r)?'競爭':'直接實習',race(r))}　${people(r).map(name).join('、')}${race(r)?'　評分人 '+required(r).map(name).join('、'):''}</p>`)}</section>
@@ -887,7 +888,7 @@ async function act(action,id){
     case 'filterCatalog':catalogFilter=id;render();return
     case 'filterSetup':setupFilter=id;render();return
     case 'filterSettle':settleFilter=id;render();return
-    case 'displayQR':if(audience)dialog('<div class="projectCode">'+entrances()+'</div>'+btn('返回觀課','close','go'));return
+    case 'displayQR':if(!d.me)dialog('<div class="projectCode dispatchCode"><h2>掃碼進入班級</h2><p>'+(d.openUntil>Date.now()?'選自己的座號，勾選宣言即可入班。':'入口尚未開放，請等導師開放。')+'</p><img src="student-qr.svg" alt="學生入班 QR Code"><p>'+esc(STUDENT_URL)+'</p>'+btn(audience?'返回觀課':'返回導師管理','close','','go')+'</div>');return
     case 'saveLocalNames':{
       const raw=val('localNamesInput')
       const map={}
@@ -1011,7 +1012,7 @@ async function act(action,id){
       if(!teacherRoute&&!Number(val('seat')))throw Error('請選自己的座號')
       const seat=teacherRoute?0:+val('seat')
       if(seat&&!$('pledge')?.checked)throw Error('請先閱讀並勾選班級榮譽宣言')
-      if(seat===35&&!val('testPin'))throw Error('請輸入測試驗證碼')
+      if(seat===35&&!val('testPin'))throw Error('35 號測試請輸入導師管理密碼')
       if(!seat&&!val('code'))throw Error('請輸入導師管理密碼')
       notify('正在連線至 Google 試算表，請稍候…')
       const x=await request(teacherRoute?'teacherLogin':'login',teacherRoute?{code:val('code')}:{seat,pledge:true,...(seat===35?{code:val('testPin')}:{})})

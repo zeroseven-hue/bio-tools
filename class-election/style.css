@@ -638,3 +638,11 @@ body.gateScreen { background: #0f172a !important; }
   .poster-card { box-shadow: none !important; border: 1px solid #94a3b8 !important; padding: 7px 9px !important; border-radius: 6px !important; }
   .poster-card .winner-names { font-size: 14px !important; }
 }
+
+dialog:has(.dispatchCode)::backdrop { background:#0a1e39 }
+.dispatchCode { text-align:center; overflow-wrap:anywhere }
+.dispatchCode img { width:min(100%,52vh,460px); background:white }
+.dispatchCode p { margin:6px 0 12px }
+.seat-matrix.showWishes { grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)) }
+.showWishes button { white-space:normal; justify-content:flex-start; padding:12px 8px; line-height:1.45; font-size:16px }
+.showWishes .seatWish { font-size:14px; font-weight:500; width:100%; border-top:1px solid #ffffff50; padding-top:3px; margin-top:3px }
