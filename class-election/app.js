@@ -7,7 +7,7 @@ const MAX_SEATS = 35
 const $=id=>document.getElementById(id),main=$('main'),modal=$('modal')
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const phases=['職務認識','報名推薦','意願確認','兩週實習','實習評分','無記名投票','結算與遞補','正式公告']
-const hints=['閱讀各項職責，找出適合你的工作。','先閱讀職責再報名，也可以推薦其他同學。','確認志願順序，回覆推薦。截止後不能更改。','依輪值安排實習，完成任務後留下紀錄。','請依實際觀察評分，未觀察到的項目請先保留。','依規定勾選候選人或棄權。送出後無法修改。','導師正在核對結果與協調遞補。','謝謝每位願意服務班級的同學。']
+const hints=['尚未開放報名。請先閱讀職責，等導師開放後按「更新」。','先閱讀職責再報名，也可以推薦其他同學。','確認志願順序，回覆推薦。截止後不能更改。','依輪值安排實習，完成任務後留下紀錄。','請依實際觀察評分，未觀察到的項目請先保留。','依規定勾選候選人或棄權。送出後無法修改。','導師正在核對結果與協調遞補。','謝謝每位願意服務班級的同學。']
 const SCORE_LABELS=['準時完成','主動執行','工作確實','學習與交接','公平尊重']
 const SCORE_WORDS=['未完成','經常提醒','偶爾提醒','大多獨立','持續主動']
 const QUICK_REASONS=['無人報名協調遞補','兼任上限依志願調整','同分抽籤裁決','不足額遞補']
@@ -542,12 +542,16 @@ function catalog(){
   <div class="grid">${list(visible,r=>`<article class="dutyCard"><div>${pill(r.cat)} ${pill(r.capacity+' 名',false,'pill-info')}${people(r).includes(d.me)?pill('✓ 已報名'):''}</div><h2>${r.name}</h2><p>${r.summary}</p>${rules(r)}</article>`)||'<article>找不到符合條件的職務。</article>'}</div>`
 }
 function rules(r){
-  return btn(people(r).includes(d.me)?'已報名 · 重溫服務宣言':'查看職責與服務宣言','duty',r.id)
+  return btn(people(r).includes(d.me)?'已報名 · 重溫服務宣言':[1,2].includes(d.phase)?'查看職責與報名':'查看職責與服務宣言','duty',r.id)
 }
 function showDuty(r){
   const apply=[1,2].includes(d.phase)&&!people(r).includes(d.me)
+  const status=preview?'<p><strong>模擬報名</strong> · 正式班級須由導師開放報名。</p>'
+    :people(r).includes(d.me)?'<p>你已報名這項職務。</p>'
+    :d.phase===0?'<p><strong>職務認識 · 尚未開放報名</strong><br>請等導師開放，再按下方按鈕更新。</p>'+btn('更新報名狀態','refreshDuty',r.id,'go')
+    :apply?'':'<p>目前為「'+phases[d.phase]+'」，報名已截止。</p>'
   const accept=apply?'<label class="promise"><input type="checkbox" id="read'+r.id+'"> 我已讀完「'+r.name+'」的職責，願意在兩週實習中做到這份承諾。</label>':''
-  dialog(dutyBody(r)+(r.cat==='班級幹部'&&d.phase<=2?'<p class="serviceTip">若這項職務經學校認列，任滿一學期且考核優良可得 2 分。以桃連區 115 年免試入學服務表現滿分為例，首次取得 2 分，所需志工時數就從 34 小時降到 27 小時。</p>':'')+accept+'<div class="row">'+btn('返回','close')+(apply?btn('遵守宣言，報名實習','apply',r.id,'go'):'')+'</div>')
+  dialog(dutyBody(r)+(r.cat==='班級幹部'&&d.phase<=2?'<p class="serviceTip">若這項職務經學校認列，任滿一學期且考核優良可得 2 分。以桃連區 115 年免試入學服務表現滿分為例，首次取得 2 分，所需志工時數就從 34 小時降到 27 小時。</p>':'')+status+accept+'<div class="row">'+btn('返回','close')+(apply?btn('遵守宣言，報名實習','apply',r.id,'go'):'')+'</div>')
   modal.scrollTop=0
   if(apply){
     const button=modal.querySelector('[data-act="apply"]')
@@ -686,7 +690,7 @@ function overview(){
   const appCountOf=n=>d.apps.filter(a=>a.seat===n).length
   return `<section><h2>雲端選舉控制台</h2>
   <div class="row">${d.openUntil>Date.now()?pill('已開放至 '+new Date(d.openUntil).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}))+btn('提前關閉','gate','close','danger')+btn('再開放 50 分鐘','gate','open'):pill('學生入口已關閉',true)+btn('開放全班 50 分鐘','gate','open','go')}</div>
-  <p>學生只需選座號並勾選宣言。請在場監督，結束時關閉入口。</p><p>學生網址　${links.join('　')||'本機試用'}</p>
+  <p>${p===0?'<strong>目前只開放閱讀職責。要讓學生報名，請開放入班並按「進入報名推薦」。</strong>':'學生只需選座號並勾選宣言。'}請在場監督，結束時關閉入口。</p><p>學生網址　${links.join('　')||'本機試用'}</p>
   <div style="margin:8px 0">${list(phases,(v,i)=>i===p?pill('● '+v):`<small> ${v} </small>`)}</div>
   <div class="row">
     ${p>0?btn('⏪ 退回'+phases[p-1],'prev'):''}
@@ -1015,7 +1019,7 @@ async function act(action,id){
       if(preview){
         d={title:'導師預覽',phase:1,voteMode:'multi',me:seat,apps:[],students:Array.from({length:30},(_,i)=>({seat:i+1,name:'同學'+pad(i+1)})),roles:roles.map((r,i)=>({...r,id:'demo'+i,capacity:i===10?2:i===30?3:1}))}
         $('tools').innerHTML=btn('重新預覽','exit')
-        main.innerHTML='<section class="hero"><small>導師預覽 · '+pad(seat)+' 號</small><h1>職務一覽</h1><p>可試看職責和服務宣言。預覽不會留下報名紀錄。</p></section>'+catalog()
+        main.innerHTML='<section class="hero"><small>導師預覽 · '+pad(seat)+' 號</small><h1>職務一覽</h1><p>這裡模擬「報名推薦」，不會送出資料。正式派發時，請在雲端無記名管理的「進度」開放入班並進入「報名推薦」。</p></section>'+catalog()
         scrollTo(0,0);return
       }
       if(!seat&&!val('code'))throw Error('請輸入導師管理密碼')
@@ -1070,6 +1074,16 @@ async function act(action,id){
     }
     case 'plan':payload.plan=val('plan'+id);payload.proxy=val('proxy'+id)===''?null:+val('proxy'+id);break
     case 'decide':payload.winners=Array.from(document.querySelectorAll('input[name="'+id+'"]:checked'),x=>+x.value);payload.reason=val('why'+id);break
+    case 'refreshDuty':{
+      const session=token
+      const x=await request('read')
+      if(session!==token||!modal.open)return
+      d=x.data
+      render()
+      showDuty(role(id))
+      modal.scrollTop=modal.scrollHeight
+      return
+    }
     case 'duty':showDuty(role(id));return
     case 'apply':if(!$('read'+id).checked)throw Error('請勾選已讀並願意承擔');payload.read=true;payload.promise=id;break
     case 'move':{const [rid,dir]=id.split(':');payload={id:rid,dir:+dir};break}
