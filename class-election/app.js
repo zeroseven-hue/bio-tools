@@ -488,10 +488,10 @@ function render(){
   if(a&&hTitle)hTitle.textContent=audience?'學生觀課　／　班級自治':'導師管理　／　班級自治'
   if(a&&audience){showClass();return}
   $('tools').innerHTML=(a?btn('派發學生 QR Code','displayQR')+btn('切換學生觀課','view','','go'):pill(name(d.me),false,'pill-info'))+btn('更新','read')+btn('登出','exit')
-  const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算','公告']:['我的任務',...(d.needsOpen?['班級需要你']:[]),'職務一覽',...(p===1&&d.me!==35?['推薦同學']:[])]
+  const tabs=a?['進度','職務管理','名單設定','推薦審核','輪值','評分','結算','公告']:['我的任務',...(d.needsOpen?['班級需要你']:[]),'職務一覽',...(p===1&&d.me!==35?['推薦同學']:[])]
   if(!tabs.includes(tab))tab=tabs[0]
   main.innerHTML=`<section class="hero"><small>${esc(d.title)}　／　${p+1} OF 8</small><h1>${phases[p]}</h1><p>${hints[p]}</p>${weights()}</section><nav class="no-print">${list(tabs,t=>btn(t,'tab',t,t===tab?'active':''))}</nav><div id="content"></div>`+(submitted&&d.me?'<section class="next-student-bar no-print"><p>已完成操作！共用平板請交給下一位同學前先清空畫面。</p><button type="button" class="go" id="btnNextStudentInline" data-act="nextStudent">🔄 換下一位同學（清空平板）</button></section>':'')
-  $('content').innerHTML=({'進度':overview,'名單設定':setup,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'公告':announcement,'我的任務':tasks,'班級需要你':needList,'職務一覽':catalog,'推薦同學':recommend})[tab]()
+  $('content').innerHTML=({'進度':overview,'職務管理':roleManager,'名單設定':setup,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'公告':announcement,'我的任務':tasks,'班級需要你':needList,'職務一覽':catalog,'推薦同學':recommend})[tab]()
   if((tab==='公告'||(d.me&&p===7))&&confettiShownForRound!==d.round+'_ann'){
     confettiShownForRound=d.round+'_ann'
     launchConfetti()
@@ -534,7 +534,7 @@ function catalog(){
     })}</nav>
     <input id="catalogSearch" class="search-input" type="search" value="${esc(catalogQuery)}" placeholder="🔎 搜尋職務名稱或工作內容…">
   </div>
-  <div class="grid">${list(visible,r=>`<article class="dutyCard"><div>${pill(r.cat)} ${pill(r.capacity+' 名',false,'pill-info')}${people(r).includes(d.me)?pill('✓ 已報名'):''}</div><h2>${r.name}</h2><p>${r.summary}</p>${rules(r)}</article>`)||'<article>找不到符合條件的職務。</article>'}</div>`
+  <div class="grid">${list(visible,r=>`<article class="dutyCard"><div>${pill(r.cat)} ${pill(r.capacity+' 名',false,'pill-info')}${people(r).includes(d.me)?pill('✓ 已報名'):''}</div><h2>${esc(r.name)}</h2><p>${esc(r.summary)}</p>${rules(r)}</article>`)||'<article>找不到符合條件的職務。</article>'}</div>`
 }
 function rules(r){
   return btn(people(r).includes(d.me)?'已報名 · 重溫服務宣言':[1,2].includes(d.phase)?'查看職責與報名':'查看職責與服務宣言','duty',r.id)
@@ -545,7 +545,7 @@ function showDuty(r){
     :d.phase===0?'<p><strong>職務認識 · 尚未開放報名</strong><br>請等導師開放，再按下方按鈕更新。</p>'+btn('更新報名狀態','refreshDuty',r.id,'go')
     :apply?'':'<p>目前為「'+phases[d.phase]+'」，報名已截止。</p>'
   const accept=apply?'<label class="promise"><input type="checkbox" id="read'+r.id+'"> 我已讀完「'+r.name+'」的職責，願意在兩週實習中做到這份承諾。</label>':''
-  dialog(dutyBody(r)+(r.cat==='班級幹部'&&d.phase<=2?'<p class="serviceTip">若這項職務經學校認列，任滿一學期且考核優良可得 2 分。以桃連區 115 年免試入學服務表現滿分為例，首次取得 2 分，所需志工時數就從 34 小時降到 27 小時。</p>':'')+status+accept+'<div class="row">'+btn('返回','close')+(apply?btn('遵守宣言，報名實習','apply',r.id,'go'):'')+'</div>')
+  dialog((r.custom?customDuty(r):dutyBody(r))+(r.cat==='班級幹部'&&d.phase<=2?'<p class="serviceTip">若這項職務經學校認列，任滿一學期且考核優良可得 2 分。以桃連區 115 年免試入學服務表現滿分為例，首次取得 2 分，所需志工時數就從 34 小時降到 27 小時。</p>':'')+status+accept+'<div class="row">'+btn('返回','close')+(apply?btn('遵守宣言，報名實習','apply',r.id,'go'):'')+'</div>')
   modal.scrollTop=0
   if(apply){
     const button=modal.querySelector('[data-act="apply"]')
@@ -728,6 +728,16 @@ function overview(){
   <details><summary>階段紀錄</summary>${list(d.log,([time,k])=>`<p>${new Date(time).toLocaleString('zh-TW')}　${phases[k]||k}</p>`)||'尚無紀錄'}</details>`
 }
 
+function roleManager(){
+  const custom=d.roles.filter(r=>r.custom).reverse()
+  return '<section><h2>職務管理 · 共 '+d.roles.length+' 項</h2><p>新增後會出現在學生的「職務一覽」。現有志願和順序不變。名額與現任人選可到「名單設定」調整。</p>'+
+  (d.phase<=2?'<div class="grid"><label>職務類別<select id="roleCat"><option value="班級幹部">股長／班級幹部</option><option>科目小老師</option></select></label><label>職務名稱<input id="roleName" maxlength="24" placeholder="例如：圖書股長"></label><label>名額<select id="roleCount">'+list([1,2,3,4,5],i=>opt(i,i+" 人"))+'</select></label></div><label>職責<textarea rows="4" maxlength="800" id="roleWork" placeholder="列出需要完成的工作"></textarea></label><label>服務宣言<textarea rows="3" maxlength="300" id="rolePromise" placeholder="我願意…"></textarea></label>'+btn('預覽並新增','previewRole','','go'):'<p>開始實習後停止新增職務。</p>')+
+  '</section><h2>自訂職務</h2><div class="grid">'+(list(custom,r=>'<article>'+pill(r.cat)+'<h3>'+esc(r.name)+' · '+r.capacity+' 名</h3>'+customDuty(r,false)+'</article>')||'<p>尚未新增職務。</p>')+'</div>'
+}
+function customDuty(r,title=true){
+  const lines=t=>esc(t).replace(/\n/g,'<br>')
+  return '<div class="duty" style="overflow-wrap:anywhere">'+(title?'<small>'+esc(r.cat)+' · '+r.capacity+' 名</small><h2 id="dutyName">'+esc(r.name)+'</h2>':'')+'<h3>我要負責的工作</h3><p>'+lines(r.duties)+'</p><section class="oath"><h3>我的服務宣言</h3><p>'+lines(r.pledge)+'</p></section></div>'
+}
 function setup(){
   const canEdit=d.phase<=4
   const localText=Object.entries(localNames).sort((a,b)=>+a[0]-+b[0]).map(([s,n])=>pad(s)+' '+n).join('\n')
@@ -1041,6 +1051,15 @@ async function act(action,id){
     case 'close':modal.close();modal.innerHTML='';pending=null;return
     case 'csv':csv();return
     case 'print':print();return
+    case 'previewRole':case 'addRole':{
+      payload={cat:val('roleCat'),name:val('roleName'),capacity:+val('roleCount'),duties:val('roleWork'),pledge:val('rolePromise')}
+      if(!payload.name||!payload.duties||!payload.pledge)throw Error('請填妥名稱、職責與服務宣言')
+      if(action==='previewRole'){
+        dialog(customDuty(payload)+'<p>發布後學生即可看到，請確認職務內容。</p><div class="row">'+btn('返回修改','close')+btn('確認新增並發布','addRole','','go')+'</div>')
+        return
+      }
+      modal.close();break
+    }
     case 'needs':payload.open=id==='open';break
     case 'clear35':if(!confirm('只清除 35 號的測試推薦？'))return;break
     case 'fillNeed':showDuty(role(id));modal.querySelector('[data-act=apply]').dataset.need='1';return
@@ -1254,11 +1273,14 @@ setInterval(async()=>{
     if(old!==token||busy||modal.open||audience||dirtyRates)return
     const needsChanged=d.me&&(!!pulse.needsOpen!==!!d.needsOpen||(d.needsOpen&&pulse.needsVersion!==d.needsVersion))
     const invitesChanged=d.me&&[1,2].includes(d.phase)&&pulse.inviteVersion!==d.inviteVersion
-    if(invitesChanged||needsChanged&&['我的任務','班級需要你'].includes(tab)||pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&tab==='進度')){
+    if((d.me&&pulse.roleVersion!==d.roleVersion)||invitesChanged||needsChanged&&['我的任務','班級需要你'].includes(tab)||pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&tab==='進度')){
       const x=await request('read')
       if(old!==token||busy||modal.open||audience||dirtyRates||(!d.me&&tab!=='進度'))return
+      if(d.me&&x.data.roleVersion!==d.roleVersion)notify('已同步新職務：'+x.data.roles.slice(d.roles.length).map(r=>r.name).join('、')+'，請到職務一覽查看')
       if(d.me&&tab==='推薦同學'&&x.data.phase===d.phase){
-        d.rec=x.data.rec;d.inviteVersion=x.data.inviteVersion
+        const draft=['job','target','reason'].map(id=>[id,$(id).value])
+        d=x.data;render()
+        for(const [id,value] of draft)if($(id))$(id).value=value
       }else {d=x.data;render()}
       nextInvite()
     }
