@@ -488,10 +488,10 @@ function render(){
   if(a&&hTitle)hTitle.textContent=audience?'學生觀課　／　班級自治':'導師管理　／　班級自治'
   if(a&&audience){showClass();return}
   $('tools').innerHTML=(a?btn('派發學生 QR Code','displayQR')+btn('切換學生觀課','view','','go'):pill(name(d.me),false,'pill-info'))+btn('更新','read')+btn('登出','exit')
-  const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算','公告']:['我的任務','職務一覽',...(p===1&&d.me!==35?['推薦同學']:[])]
+  const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算','公告']:['我的任務',...(d.needsOpen?['班級需要你']:[]),'職務一覽',...(p===1&&d.me!==35?['推薦同學']:[])]
   if(!tabs.includes(tab))tab=tabs[0]
   main.innerHTML=`<section class="hero"><small>${esc(d.title)}　／　${p+1} OF 8</small><h1>${phases[p]}</h1><p>${hints[p]}</p>${weights()}</section><nav class="no-print">${list(tabs,t=>btn(t,'tab',t,t===tab?'active':''))}</nav><div id="content"></div>`+(submitted&&d.me?'<section class="next-student-bar no-print"><p>已完成操作！共用平板請交給下一位同學前先清空畫面。</p><button type="button" class="go" id="btnNextStudentInline" data-act="nextStudent">🔄 換下一位同學（清空平板）</button></section>':'')
-  $('content').innerHTML=({'進度':overview,'名單設定':setup,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'公告':announcement,'我的任務':tasks,'職務一覽':catalog,'推薦同學':recommend})[tab]()
+  $('content').innerHTML=({'進度':overview,'名單設定':setup,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'公告':announcement,'我的任務':tasks,'班級需要你':needList,'職務一覽':catalog,'推薦同學':recommend})[tab]()
   if((tab==='公告'||(d.me&&p===7))&&confettiShownForRound!==d.round+'_ann'){
     confettiShownForRound=d.round+'_ann'
     launchConfetti()
@@ -554,6 +554,18 @@ function showDuty(r){
   }
 }
 
+function needList(){
+  const rows=d.needs||[]
+  return '<section class="needIntro"><h2>班級需要你</h2><p>看看哪項工作適合你。'+(d.phase===1?'如果你想到合適的同學，也可以推薦他。':'現在只開放補報名。')+'</p>'+
+    (d.me===35?'<strong>35 號測試 · 報名不占正式名額，推薦不會送給同學。</strong>':'')+
+    '<p>仍可報名 '+rows.length+' 項職務 · '+rows.reduce((sum,r)=>sum+r.left,0)+' 個名額</p></section>'+
+    '<div class="grid">'+(list(rows,({id,left})=>{
+      const r=role(id),own=people(r).includes(d.me)
+      return '<article class="needCard"><div>'+pill(r.cat)+' '+pill('尚缺 '+left+' 人',true)+'</div><h2>'+esc(r.name)+'</h2><p>'+esc(r.summary)+'</p><div class="row">'+
+        (own?btn('已報名 · 查看職責','duty',id):btn('我要補報名','fillNeed',id,'go'))+
+        (d.phase===1?btn('推薦同學','referNeed',id):'')+'</div></article>'
+    })||'<article>每項職務都已有人選，謝謝大家！</article>')+'</div>'
+}
 function tasks(){
   const p=d.phase
   if(p===7)return announcement()
@@ -564,7 +576,7 @@ function tasks(){
   if(p===3)return `<div class="grid">${list(d.roles.filter(r=>people(r).length),r=>`<article><h2>${r.name}</h2><p>${people(r).map(name).join('、')}</p><p>${esc(r.plan)||'待導師安排'}</p>${people(r).includes(d.me)?`${rules(r)}${notes(r,d.me)}<textarea maxlength="200" id="note${r.id}" placeholder="今天完成了什麼？還需要什麼協助？"></textarea>${btn('新增實習紀錄','note',r.id,'go')}`:''}</article>`)}</div>`
   const rec=d.rec.filter(x=>!x.response)
   const myApps=mine()
-  return `<section><h2>我的志願（最多 1 幹部 + 2 小老師/收發長）</h2><p>志願順序供導師在超過兼任上限時參考調整。</p>${list(myApps,(a,i)=>`<div class="wish-row"><div><strong>第 ${i+1} 志願</strong>　${esc(role(a.id).name)} <small>(${role(a.id).cat})</small></div><div class="row" style="margin:0">${i?btn('▲ 上移','move',a.id+':-1','sm-btn'):''}${i<myApps.length-1?btn('▼ 下移','move',a.id+':1','sm-btn'):''}${btn('✕ 取消報名','cancel',a.id,'sm-btn danger')}</div></div>`)||'<p>你可以先了解工作內容，再決定是否報名。</p>'}<div class="row">${btn('瀏覽職務與報名','tab','職務一覽','go')}</div></section>${serviceInfo()}
+  return (d.needsOpen?'<section class="needIntro"><h2>班級需要你</h2><p>'+(d.needs.length?'還有 '+d.needs.length+' 項職務需要人手，看看你能幫上什麼忙。':'目前所有職務都已補足。')+'</p>'+btn('查看缺額','tab','班級需要你','go')+'</section>':'')+`<section><h2>我的志願（最多 1 幹部 + 2 小老師/收發長）</h2><p>志願順序供導師在超過兼任上限時參考調整。</p>${list(myApps,(a,i)=>`<div class="wish-row"><div><strong>第 ${i+1} 志願</strong>　${esc(role(a.id).name)} <small>(${role(a.id).cat})</small></div><div class="row" style="margin:0">${i?btn('▲ 上移','move',a.id+':-1','sm-btn'):''}${i<myApps.length-1?btn('▼ 下移','move',a.id+':1','sm-btn'):''}${btn('✕ 取消報名','cancel',a.id,'sm-btn danger')}</div></div>`)||'<p>你可以先了解工作內容，再決定是否報名。</p>'}<div class="row">${btn('瀏覽職務與報名','tab','職務一覽','go')}</div></section>${serviceInfo()}
   <h2>待回覆推薦 · ${rec.length}</h2><div class="grid">${list([...new Set(rec.map(x=>x.id))],id=>`<article><h3>${role(id).name}</h3>${list(rec.filter(x=>x.id===id),x=>`<p>${esc(x.text)}</p>`)}${rules(role(id))}${btn('謝謝，我這次婉拒','decline',id)}</article>`)}</div>`
 }
 function recommend(){
@@ -685,7 +697,8 @@ function overview(){
   return `<section><h2>雲端選舉控制台</h2>
   <div class="row">${d.openUntil>Date.now()?pill('已開放至 '+new Date(d.openUntil).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}))+btn('提前關閉','gate','close','danger')+btn(p===0?'立即開放報名 50 分鐘':'再開放 50 分鐘','gate','open',p===0?'go':''):pill('學生入口已關閉',true)+btn(p===0?'開放全班 50 分鐘（含報名）':'開放全班 50 分鐘','gate','open','go')}</div>
   <p>${p===0?'<strong>按上方按鈕即可同時開放入班與報名，看到「報名已開放」後再派發 QR Code。</strong>':p<=2&&d.openUntil>Date.now()?'<strong>報名已開放。學生掃碼入班後，按「瀏覽職務與報名」選擇職務。</strong>':'學生只需選座號並勾選宣言。'}請在場監督，結束時關閉入口。</p><p>學生網址　${links.join('　')||'本機試用'}</p>
-  <aside id="test35" class="serviceTip"><strong>35 號測試報名 · 不列入正式統計</strong><p>${(d.test35||[]).map(id=>esc(role(id)?.name||id)).join('、')||'尚無測試報名'}</p>開放全班後，掃大廳三的學生 QR Code，選 35 號並輸入導師密碼。${btn('更新報名紀錄','read')}</aside>
+  ${[1,2].includes(p)?'<div class="needControl"><strong>班級需要你 · '+(d.needsOpen?'已開放':'已關閉')+'</strong><p>學生平板只顯示職務與缺額。關閉全班入口後，專區也會關閉。</p>'+(d.openUntil>Date.now()?btn(d.needsOpen?'關閉專區':'開放專區','needs',d.needsOpen?'close':'open',d.needsOpen?'':'go'):'請先開放全班。')+'</div>':''}
+  <aside id="test35" class="serviceTip"><strong>35 號測試報名 · 不列入正式統計</strong><p>${(d.test35||[]).map(id=>esc(role(id)?.name||id)).join('、')||'尚無測試報名'}</p>${d.testRecs?.length?'<p>測試推薦（不派發） · '+list(d.testRecs,x=>esc(role(x.id).name)+' → '+pad(x.to)+' 號　')+'</p>'+btn('清除測試推薦','clear35'):''}開放全班後，掃大廳三的學生 QR Code，選 35 號並輸入導師密碼。${btn('更新報名紀錄','read')}</aside>
   <div style="margin:8px 0">${list(phases,(v,i)=>i===p?pill('● '+v):`<small> ${v} </small>`)}</div>
   <div class="row">
     ${p>0?btn('⏪ 退回'+phases[p-1],'prev'):''}
@@ -1028,6 +1041,14 @@ async function act(action,id){
     case 'close':modal.close();modal.innerHTML='';pending=null;return
     case 'csv':csv();return
     case 'print':print();return
+    case 'needs':payload.open=id==='open';break
+    case 'clear35':if(!confirm('只清除 35 號的測試推薦？'))return;break
+    case 'fillNeed':showDuty(role(id));modal.querySelector('[data-act=apply]').dataset.need='1';return
+    case 'referNeed':{
+      const r=role(id)
+      dialog('<h2>推薦同學 · '+esc(r.name)+'</h2><p>'+esc(r.summary)+'</p><p>'+(d.me===35?'測試推薦只供導師核對，不會送給同學。':'導師審核後才會轉交，對方可以婉拒。')+'</p><label>被推薦同學<select id="target">'+opt('','請選擇同學')+seats(d.students.map(s=>s.seat).filter(n=>n!==d.me))+'</select></label><label>推薦理由<textarea id="reason" maxlength="200" placeholder="他曾做過什麼，讓你覺得他適合這項工作？"></textarea></label><div class="row">'+btn('返回','close')+btn('送出推薦','recommend',id,'go')+'</div>')
+      return
+    }
     case 'gate':{
       payload.open=id==='open'
       if(!payload.open&&!confirm('要立刻關閉學生操作嗎？尚未送出的內容將無法儲存。'))return
@@ -1081,9 +1102,9 @@ async function act(action,id){
       return
     }
     case 'duty':showDuty(role(id));return
-    case 'apply':if(!$('read'+id).checked)throw Error('請勾選已讀並願意承擔');payload.read=true;payload.promise=id;break
+    case 'apply':payload.vacancy=!!modal.querySelector('[data-need]');if(!$('read'+id).checked)throw Error('請勾選已讀並願意承擔');payload.read=true;payload.promise=id;break
     case 'move':{const [rid,dir]=id.split(':');payload={id:rid,dir:+dir};break}
-    case 'recommend':payload={target:+val('target'),id:val('job'),text:val('reason')};if(!payload.target||!payload.text)throw Error('請選人並填寫理由');break
+    case 'recommend':payload={target:+val('target'),id:id||val('job'),vacancy:!!id,text:val('reason')};if(!payload.target||!payload.text)throw Error('請選人並填寫理由');break
     case 'note':payload.text=val('note'+id);if(!payload.text)throw Error('請填寫紀錄');break
     case 'rate':{
       const [rid,seatStr]=id.split(':')
@@ -1216,7 +1237,8 @@ setInterval(async()=>{
     const old=token
     const pulse=await request('pulse')
     if(old!==token||busy||modal.open||audience||dirtyRates)return
-    if(pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&tab==='進度')){
+    const needsChanged=d.me&&(!!pulse.needsOpen!==!!d.needsOpen||(d.needsOpen&&pulse.needsVersion!==d.needsVersion))
+    if(needsChanged&&['我的任務','班級需要你'].includes(tab)||pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&tab==='進度')){
       const x=await request('read')
       if(old!==token||busy||modal.open||audience||dirtyRates||(!d.me&&tab!=='進度'))return
       d=x.data;render()
