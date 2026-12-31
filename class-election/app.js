@@ -3,7 +3,7 @@ const ENDPOINT="https://script.google.com/macros/s/AKfycbyAKWKD7Skwq81E_OadFy5bc
 
 const LOCAL_NAMES_KEY = 'bio_election_local_names_v1'
 const THEME_KEY = 'bio_hall3_theme'
-const MAX_SEATS = 35
+const MAX_SEATS = 34
 const $=id=>document.getElementById(id),main=$('main'),modal=$('modal')
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const phases=['職務認識','報名推薦','意願確認','兩週實習','實習評分','無記名投票','結算與遞補','正式公告']
@@ -42,6 +42,7 @@ const pad=n=>String(n).padStart(2,'0')
 const useRealName=()=>d&&!d.me&&(!audience||projectNames)
 const displayName=n=>{
   if(n===0)return '導師'
+  if(n===35)return '35 導師測試'
   const local=useRealName()?localNames[String(n)]:''
   if(local)return pad(n)+' '+esc(local)
   return pad(n)+' '+esc(d?.students?.find(s=>s.seat===n)?.name||('同學'+pad(n)))
@@ -68,7 +69,7 @@ function exit(){
   location.replace(location.pathname+(dispatched?'?dispatch=true':''))
 }
 async function request(action,data={}){
-  if(preview)throw Error('預覽不會送出資料')
+  if(preview&&action==='teacherLogin')data.test35=true
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),42000)
   try{
     const res=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...data,action,token}),signal:controller.signal})
@@ -389,20 +390,24 @@ function handleQuickAction(action,id){
 
 function login(){
   syncThemeBtn()
+  if(preview){
+    main.innerHTML='<div class="login"><section class="hero"><small>導師專用 · 獨立測試</small><h1>35 號報名測試</h1><p>只開放 35 號，不會開放全班。用學生 QR Code 登入並送出報名，再回來核對結果。</p></section><section><label>導師管理密碼<input id="code" type="password" inputmode="numeric" autocomplete="off"></label>'+btn('進入測試管理','login','','go')+'<p><a href="teacher.html?manage=1">正式上課請進入雲端無記名管理</a></p></section></div>'
+    return
+  }
   if(teacherPage){
-    main.innerHTML='<section class="pinBox"><div class="lockIcon">🔒</div><h1>班級選舉 安全鎖</h1><p>請輸入教師管理密碼，解鎖後即可開放全班或管理選舉。</p><input id="code" aria-label="教師管理密碼" type="password" inputmode="numeric" autocomplete="off" placeholder="請輸入密碼">'+btn('🔓 解鎖進入管理頁','login','','go')+'<a href="teacher.html">返回預覽</a></section>'
+    main.innerHTML='<section class="pinBox"><div class="lockIcon">🔒</div><h1>班級選舉 安全鎖</h1><p>請輸入教師管理密碼，解鎖後即可開放全班或管理選舉。</p><input id="code" aria-label="教師管理密碼" type="password" inputmode="numeric" autocomplete="off" placeholder="請輸入密碼">'+btn('🔓 解鎖進入管理頁','login','','go')+'<a href="teacher.html">35 號報名測試</a></section>'
     $('code')?.focus()
     return
   }
   $('tools').innerHTML=''
   main.innerHTML=`<div class="login"><section class="hero"><small>CLASS COUNCIL　／　班級自治</small><h1>幹部與小老師選舉</h1><p>認識職責　→　兩週實習　→　無記名投票</p></section>
-  <section><h2>進入班級</h2><label>座號<select id="seat"><option value="">請選擇座號</option>${list(Array.from({length:MAX_SEATS},(_,i)=>i+1),n=>opt(n,pad(n)+' 號'))}</select></label><div id="choice"></div></section></div>`
+  <section><h2>進入班級</h2><label>座號<select id="seat"><option value="">請選擇座號</option>${list(Array.from({length:35},(_,i)=>i+1),n=>opt(n,pad(n)+' 號'))}</select></label><div id="choice"></div></section></div>`
 }
 function choice(){
   const seat=val('seat')
   if(!$('choice'))return
   $('choice').innerHTML=!seat?'<p>請選自己的座號，再閱讀班級榮譽宣言。</p>':
-  `<div class="pledge"><h2>班級榮譽宣言</h2><p>有些同學總是默默收齊作業、提醒大家換教室。這些小事，讓我們的班級一天比一天更好。</p><p>我只用自己的座號，尊重每一位願意服務的同學。投票時，我會想想誰認真負責、願意幫忙。我不跟著起鬨，也不因為誰跟我比較好就投給他。</p><p>班級的榮譽，從我這一次誠實的選擇開始。</p></div>
+  `${+seat===35?'<label>35 號測試驗證<input id="testPin" type="password" autocomplete="off" inputmode="numeric"></label>':''}<div class="pledge"><h2>班級榮譽宣言</h2><p>有些同學總是默默收齊作業、提醒大家換教室。這些小事，讓我們的班級一天比一天更好。</p><p>我只用自己的座號，尊重每一位願意服務的同學。投票時，我會想想誰認真負責、願意幫忙。我不跟著起鬨，也不因為誰跟我比較好就投給他。</p><p>班級的榮譽，從我這一次誠實的選擇開始。</p></div>
   <label class="promise"><input id="pledge" type="checkbox"> 我是 ${pad(+seat)} 號，我願意遵守這份承諾。</label>
   <button type="button" class="go" data-act="login" disabled>我承諾，進入班級</button>`
 }
@@ -486,6 +491,14 @@ function showClass(){
 
 function render(){
   syncThemeBtn()
+  if(preview){
+    const open=d.openUntil>Date.now()
+    $('tools').innerHTML=btn('更新','read')+btn('登出','exit')
+    main.innerHTML='<div class="login"><section><h1>35 號報名測試</h1><p>獨立測試區 · 不計入全班人數、志願或票數。</p>'+
+      (open?'<strong>測試報名已開放至 '+new Date(d.openUntil).toLocaleTimeString('zh-TW')+'</strong><p>用另一台裝置掃碼，選 35 號並輸入導師密碼。請勿在投影時輸入。</p><img src="student-qr.svg" width="250" style="max-width:100%" alt="學生入班 QR Code"><p><a target="_blank" rel="noopener" href="'+STUDENT_URL+'">在此裝置開啟學生頁</a></p>'+btn('關閉測試','gate','close','danger'):btn('開放 35 號測試 50 分鐘','gate','open','go'))+
+      '</section><section><h2>35 號的雲端報名紀錄</h2><p>'+(d.apps.map(a=>esc(role(a.id).name)).join('、')||'尚無報名')+'</p>'+btn('更新報名紀錄','read')+'<p>重新登入會保留測試紀錄。可在學生頁的「我的任務」取消報名。</p></section></div>'
+    return
+  }
   const a=!d.me,p=d.phase
   $('home').hidden=audience
   document.body.classList.toggle('audience',audience)
@@ -493,7 +506,7 @@ function render(){
   if(a&&hTitle)hTitle.textContent=audience?'學生觀課　／　班級自治':'導師管理　／　班級自治'
   if(a&&audience){showClass();return}
   $('tools').innerHTML=(a?btn('切換學生觀課','view','','go'):pill(name(d.me),false,'pill-info'))+btn('更新','read')+btn('登出','exit')
-  const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算','公告']:['我的任務','職務一覽',...(p===1?['推薦同學']:[])]
+  const tabs=a?['進度','名單設定','推薦審核','輪值','評分','結算','公告']:['我的任務','職務一覽',...(p===1&&d.me!==35?['推薦同學']:[])]
   if(!tabs.includes(tab))tab=tabs[0]
   main.innerHTML=`<section class="hero"><small>${esc(d.title)}　／　${p+1} OF 8</small><h1>${phases[p]}</h1><p>${hints[p]}</p>${weights()}</section><nav class="no-print">${list(tabs,t=>btn(t,'tab',t,t===tab?'active':''))}</nav><div id="content"></div>`+(submitted&&d.me?'<section class="next-student-bar no-print"><p>已完成操作！共用平板請交給下一位同學前先清空畫面。</p><button type="button" class="go" id="btnNextStudentInline" data-act="nextStudent">🔄 換下一位同學（清空平板）</button></section>':'')
   $('content').innerHTML=({'進度':overview,'名單設定':setup,'推薦審核':review,'輪值':plans,'評分':grading,'結算':settle,'公告':announcement,'我的任務':tasks,'職務一覽':catalog,'推薦同學':recommend})[tab]()
@@ -546,8 +559,7 @@ function rules(r){
 }
 function showDuty(r){
   const apply=[1,2].includes(d.phase)&&!people(r).includes(d.me)
-  const status=preview?'<p><strong>模擬報名</strong> · 正式班級須由導師開放報名。</p>'
-    :people(r).includes(d.me)?'<p>你已報名這項職務。</p>'
+  const status=people(r).includes(d.me)?'<p>你已報名這項職務。</p>'
     :d.phase===0?'<p><strong>職務認識 · 尚未開放報名</strong><br>請等導師開放，再按下方按鈕更新。</p>'+btn('更新報名狀態','refreshDuty',r.id,'go')
     :apply?'':'<p>目前為「'+phases[d.phase]+'」，報名已截止。</p>'
   const accept=apply?'<label class="promise"><input type="checkbox" id="read'+r.id+'"> 我已讀完「'+r.name+'」的職責，願意在兩週實習中做到這份承諾。</label>':''
@@ -1013,18 +1025,13 @@ async function act(action,id){
       finishLogin(x);return
     }
     case 'login':{
-      if(!teacherPage&&!Number(val('seat')))throw Error('請選自己的座號')
-      const seat=teacherPage?0:+val('seat')
+      if(!teacherRoute&&!Number(val('seat')))throw Error('請選自己的座號')
+      const seat=teacherRoute?0:+val('seat')
       if(seat&&!$('pledge')?.checked)throw Error('請先閱讀並勾選班級榮譽宣言')
-      if(preview){
-        d={title:'導師預覽',phase:1,voteMode:'multi',me:seat,apps:[],students:Array.from({length:30},(_,i)=>({seat:i+1,name:'同學'+pad(i+1)})),roles:roles.map((r,i)=>({...r,id:'demo'+i,capacity:i===10?2:i===30?3:1}))}
-        $('tools').innerHTML=btn('重新預覽','exit')
-        main.innerHTML='<section class="hero"><small>導師預覽 · '+pad(seat)+' 號</small><h1>職務一覽</h1><p>這裡模擬「報名推薦」，不會送出資料。正式派發時，請在雲端無記名管理的「進度」按「開放全班 50 分鐘（含報名）」。</p></section>'+catalog()
-        scrollTo(0,0);return
-      }
+      if(seat===35&&!val('testPin'))throw Error('請輸入測試驗證碼')
       if(!seat&&!val('code'))throw Error('請輸入導師管理密碼')
       notify('正在連線至 Google 試算表，請稍候…')
-      const x=await request(teacherPage?'teacherLogin':'login',teacherPage?{code:val('code')}:{seat,pledge:true})
+      const x=await request(teacherRoute?'teacherLogin':'login',teacherRoute?{code:val('code')}:{seat,pledge:true,...(seat===35?{code:val('testPin')}:{})})
       if(x.occupied){
         dialog(`<h2>⚠️ 此座號目前使用中</h2><p>系統偵測到 <b>${pad(x.seat)} 號</b> 剛在另一台平板登入。如果是別人選錯座號，請返回重選。</p><div class="row">${btn('返回重選座號','close')}${btn('我是本人，接手登入','loginForce',String(x.seat),'go')}</div>`)
         return
@@ -1040,17 +1047,7 @@ async function act(action,id){
     case 'gate':{
       payload.open=id==='open'
       if(!payload.open&&!confirm('要立刻關閉學生操作嗎？尚未送出的內容將無法儲存。'))return
-      if(payload.open&&d.phase===0){
-        notify('正在開放報名，請等候確認再派發 QR Code…')
-        const session=token
-        const x=await request('next',{phase:0})
-        if(!session||session!==token)return
-        d=x.data
-        if(d.phase!==1){render();throw Error('階段已變更，請確認目前狀態。')}
-        try{await save('gate',payload)}
-        catch(e){if(session===token)render();throw Error('已進入報名階段，請更新確認學生入口是否開放。'+e.message)}
-        return
-      }
+      if(payload.open)notify('正在開放，請等候確認再派發 QR Code…')
       break
     }
     case 'reserve':{
@@ -1126,7 +1123,7 @@ async function act(action,id){
       break
     }
     case 'confirm':{
-      if(preview){pending=null;dialog('<h2>預覽完成</h2><p>沒有送出正式報名。</p>'+btn('返回職務清單','close'));return}
+
       const x=pending;if(x.action==='vote'){if(!$('honor').checked)return;x.payload.honor=true}
       modal.close();modal.innerHTML='';pending=null;return save(x.action,x.payload)
     }
@@ -1138,7 +1135,7 @@ async function act(action,id){
       const txt=v===0?'棄權／觀察不足':Array.isArray(v)?v.map(name).join('、'):name(v)
       return `<p><b>${role(key).name}</b>：${txt}</p>`
     }):`${role(payload.id)?.name||''} ${payload.target?name(payload.target):''}`
-    dialog(`<h2>核對身分與內容</h2><p>${esc(d.title)}　座號與姓名：${name(d.me)}</p><h3>${labels[action]||'送出'}</h3>${desc}${action==='vote'?'<label class="promise"><input id="honor" type="checkbox"> 我已認真想過每一票，依照同學的實際表現做選擇。</label>':''}<div class="row">${btn('返回修正','close')}${btn(preview?'完成預覽':'確認送出','confirm','','go')}</div>`)
+    dialog(`<h2>核對身分與內容</h2><p>${esc(d.title)}　座號與姓名：${name(d.me)}</p><h3>${labels[action]||'送出'}</h3>${desc}${action==='vote'?'<label class="promise"><input id="honor" type="checkbox"> 我已認真想過每一票，依照同學的實際表現做選擇。</label>':''}<div class="row">${btn('返回修正','close')}${btn('確認送出','confirm','','go')}</div>`)
     if(action==='vote'){
       const send=modal.querySelector('[data-act="confirm"]')
       send.disabled=true
@@ -1205,7 +1202,7 @@ document.addEventListener('keydown',e=>{
   if(teacherPage&&!d&&!modal.open&&e.key==='Enter'&&$('code'))$('main').querySelector('button').click()
 })
 document.addEventListener('visibilitychange',()=>{
-  if(preview||!d||audience)return
+  if(!d||audience)return
   if(document.hidden){modal.close();modal.innerHTML='';pending=null;document.body.classList.add('locked');locked=true}
   else if(locked){if(confirm('你是 '+name(d.me)+' 本人嗎？取消會清空畫面並登出。')){locked=false;document.body.classList.remove('locked')}else exit()}
 })
