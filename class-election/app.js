@@ -689,8 +689,8 @@ function overview(){
   const missingSeats=d.students.map(s=>s.seat).filter(n=>!radar.has(n)&&!d.absent.includes(n))
   const appCountOf=n=>d.apps.filter(a=>a.seat===n).length
   return `<section><h2>雲端選舉控制台</h2>
-  <div class="row">${d.openUntil>Date.now()?pill('已開放至 '+new Date(d.openUntil).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}))+btn('提前關閉','gate','close','danger')+btn('再開放 50 分鐘','gate','open'):pill('學生入口已關閉',true)+btn('開放全班 50 分鐘','gate','open','go')}</div>
-  <p>${p===0?'<strong>目前只開放閱讀職責。要讓學生報名，請開放入班並按「進入報名推薦」。</strong>':'學生只需選座號並勾選宣言。'}請在場監督，結束時關閉入口。</p><p>學生網址　${links.join('　')||'本機試用'}</p>
+  <div class="row">${d.openUntil>Date.now()?pill('已開放至 '+new Date(d.openUntil).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}))+btn('提前關閉','gate','close','danger')+btn(p===0?'立即開放報名 50 分鐘':'再開放 50 分鐘','gate','open',p===0?'go':''):pill('學生入口已關閉',true)+btn(p===0?'開放全班 50 分鐘（含報名）':'開放全班 50 分鐘','gate','open','go')}</div>
+  <p>${p===0?'<strong>按上方按鈕即可同時開放入班與報名，看到「報名已開放」後再派發 QR Code。</strong>':p<=2&&d.openUntil>Date.now()?'<strong>報名已開放。學生掃碼入班後，按「瀏覽職務與報名」選擇職務。</strong>':'學生只需選座號並勾選宣言。'}請在場監督，結束時關閉入口。</p><p>學生網址　${links.join('　')||'本機試用'}</p>
   <div style="margin:8px 0">${list(phases,(v,i)=>i===p?pill('● '+v):`<small> ${v} </small>`)}</div>
   <div class="row">
     ${p>0?btn('⏪ 退回'+phases[p-1],'prev'):''}
@@ -1019,7 +1019,7 @@ async function act(action,id){
       if(preview){
         d={title:'導師預覽',phase:1,voteMode:'multi',me:seat,apps:[],students:Array.from({length:30},(_,i)=>({seat:i+1,name:'同學'+pad(i+1)})),roles:roles.map((r,i)=>({...r,id:'demo'+i,capacity:i===10?2:i===30?3:1}))}
         $('tools').innerHTML=btn('重新預覽','exit')
-        main.innerHTML='<section class="hero"><small>導師預覽 · '+pad(seat)+' 號</small><h1>職務一覽</h1><p>這裡模擬「報名推薦」，不會送出資料。正式派發時，請在雲端無記名管理的「進度」開放入班並進入「報名推薦」。</p></section>'+catalog()
+        main.innerHTML='<section class="hero"><small>導師預覽 · '+pad(seat)+' 號</small><h1>職務一覽</h1><p>這裡模擬「報名推薦」，不會送出資料。正式派發時，請在雲端無記名管理的「進度」按「開放全班 50 分鐘（含報名）」。</p></section>'+catalog()
         scrollTo(0,0);return
       }
       if(!seat&&!val('code'))throw Error('請輸入導師管理密碼')
@@ -1037,7 +1037,22 @@ async function act(action,id){
     case 'close':modal.close();modal.innerHTML='';pending=null;return
     case 'csv':csv();return
     case 'print':print();return
-    case 'gate':payload.open=id==='open';if(!payload.open&&!confirm('要立刻關閉學生操作嗎？尚未送出的內容將無法儲存。'))return;break
+    case 'gate':{
+      payload.open=id==='open'
+      if(!payload.open&&!confirm('要立刻關閉學生操作嗎？尚未送出的內容將無法儲存。'))return
+      if(payload.open&&d.phase===0){
+        notify('正在開放報名，請等候確認再派發 QR Code…')
+        const session=token
+        const x=await request('next',{phase:0})
+        if(!session||session!==token)return
+        d=x.data
+        if(d.phase!==1){render();throw Error('階段已變更，請確認目前狀態。')}
+        try{await save('gate',payload)}
+        catch(e){if(session===token)render();throw Error('已進入報名階段，請更新確認學生入口是否開放。'+e.message)}
+        return
+      }
+      break
+    }
     case 'reserve':{
       const lines=val('roster').split(/\r?\n/).filter(Boolean)
       if(!lines.some(line=>parseInt(line,10)===+id))lines.push(pad(id)+' 同學'+pad(id))
