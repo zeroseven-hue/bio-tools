@@ -61,7 +61,7 @@ const val=id=>$(id)?$(id).value.trim():''
 const isMulti=()=>((d?.voteMode||'multi')!=='single')
 
 function notify(t){clearTimeout(notice);$('msg').textContent=t;notice=setTimeout(()=>$('msg').textContent='',5500)}
-function dialog(html){modal.innerHTML=html;if(!modal.open)modal.showModal();modal.scrollTop=0}
+function dialog(html){delete modal.dataset.invited;modal.innerHTML=html;if(!modal.open)modal.showModal();modal.scrollTop=0}
 function exit(){
   const old=token;token='';d=null;clearTimeout(timeout);document.body.className='';modal.close();modal.innerHTML='';main.innerHTML='';$('tools').innerHTML=''
   ballotDraft={};rateDraft={};dirtyRates=false
@@ -1102,7 +1102,9 @@ async function act(action,id){
       return
     }
     case 'duty':showDuty(role(id));return
-    case 'apply':payload.vacancy=!!modal.querySelector('[data-need]');if(!$('read'+id).checked)throw Error('請勾選已讀並願意承擔');payload.read=true;payload.promise=id;break
+    case 'inviteDuty':showDuty(role(id));modal.dataset.invited=id;return
+    case 'decline':payload.inviteKey=d.rec.find(x=>x.id===id&&!x.response)?.key;break
+    case 'apply':if(modal.dataset.invited===id)payload.inviteKey=d.rec.find(x=>x.id===id&&!x.response)?.key;payload.vacancy=!!modal.querySelector('[data-need]');if(!$('read'+id).checked)throw Error('請勾選已讀並願意承擔');payload.read=true;payload.promise=id;break
     case 'move':{const [rid,dir]=id.split(':');payload={id:rid,dir:+dir};break}
     case 'recommend':payload={target:+val('target'),id:id||val('job'),vacancy:!!id,text:val('reason')};if(!payload.target||!payload.text)throw Error('請選人並填寫理由');break
     case 'note':payload.text=val('note'+id);if(!payload.text)throw Error('請填寫紀錄');break
@@ -1151,7 +1153,20 @@ async function act(action,id){
   await save(action,payload)
 }
 
+const seenInvites=new Set()
+function nextInvite(){
+  if(!token||!d?.me||![1,2].includes(d.phase)||document.hidden||modal.open||busy||locked)return
+  const items=d.rec.filter(x=>!x.response&&!seenInvites.has(x.key))
+  if(!items.length)return
+  const {id}=items[0],group=d.rec.filter(x=>x.id===id&&!x.response)
+  group.forEach(x=>seenInvites.add(x.key))
+  dialog('<div class="invite"><small>💌　'+pad(d.me)+' 號的推薦邀請</small><h2>有同學看見了你的優點！</h2><p>同學推薦你擔任 <strong>'+esc(role(id).name)+'</strong></p>'+
+    list(group,x=>'<blockquote>'+esc(x.text)+'</blockquote>')+
+    '<p>你平常的付出，有同學看在眼裡。你願意試試看嗎？</p><p>接受前會先看到職責與服務宣言。你也可以婉拒，或稍後到「我的任務」回覆。</p><div class="row">'+btn('我願意接受挑戰','inviteDuty',id,'go')+btn('謝謝肯定，這次先婉拒','decline',id)+btn('稍後回覆','close')+'</div></div>')
+}
+setInterval(nextInvite,800)
 function finishLogin(x){
+  seenInvites.clear()
   document.documentElement.classList.remove('gate-prelock')
   document.body.classList.remove('gateScreen')
   notify('')
@@ -1163,7 +1178,7 @@ function finishLogin(x){
 
 async function save(action,payload){
   const x=await request(action,payload)
-  const draft=['rate','plan','decide'].includes(action)?Array.from(main.querySelectorAll('input,select,textarea')).filter(el=>el.id).map(el=>[el.id,el.value]):[]
+  const draft=(['rate','plan','decide'].includes(action)||tab==='推薦同學'&&action!=='recommend')?Array.from(main.querySelectorAll('input,select,textarea')).filter(el=>el.id).map(el=>[el.id,el.value]):[]
   const old=d.phase;d=x.data
   if(action==='rate'){
     delete rateDraft[payload.id+':'+payload.target]
@@ -1238,10 +1253,14 @@ setInterval(async()=>{
     const pulse=await request('pulse')
     if(old!==token||busy||modal.open||audience||dirtyRates)return
     const needsChanged=d.me&&(!!pulse.needsOpen!==!!d.needsOpen||(d.needsOpen&&pulse.needsVersion!==d.needsVersion))
-    if(needsChanged&&['我的任務','班級需要你'].includes(tab)||pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&tab==='進度')){
+    const invitesChanged=d.me&&[1,2].includes(d.phase)&&pulse.inviteVersion!==d.inviteVersion
+    if(invitesChanged||needsChanged&&['我的任務','班級需要你'].includes(tab)||pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&tab==='進度')){
       const x=await request('read')
       if(old!==token||busy||modal.open||audience||dirtyRates||(!d.me&&tab!=='進度'))return
-      d=x.data;render()
+      if(d.me&&tab==='推薦同學'&&x.data.phase===d.phase){
+        d.rec=x.data.rec;d.inviteVersion=x.data.inviteVersion
+      }else {d=x.data;render()}
+      nextInvite()
     }
   }catch(e){notify(e.message)}
 },30000)

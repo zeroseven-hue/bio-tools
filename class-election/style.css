@@ -649,3 +649,5 @@ dialog:has(.dispatchCode)::backdrop { background:#0a1e39 }
 
 .needIntro,.needControl{border-left:5px solid var(--primary);padding:16px 20px;margin:16px 0;border-radius:14px;background:rgba(37,99,235,.08)}
 .needCard{display:flex;flex-direction:column}.needCard .row{margin-top:auto;gap:8px}.needCard .row button{flex:1 1 112px;min-height:48px}.needCard h2{margin:14px 0 0}
+
+.invite small,.invite strong{color:var(--primary);font-weight:800}.invite blockquote{margin:16px 0;padding:18px;border-left:4px solid var(--primary);background:rgba(37,99,235,.09);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}.invite .row button{min-height:48px}
