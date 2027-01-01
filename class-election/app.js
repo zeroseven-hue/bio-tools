@@ -576,7 +576,7 @@ function tasks(){
   if(p===3)return `<div class="grid">${list(d.roles.filter(r=>people(r).length),r=>`<article><h2>${r.name}</h2><p>${people(r).map(name).join('、')}</p><p>${esc(r.plan)||'待導師安排'}</p>${people(r).includes(d.me)?`${rules(r)}${notes(r,d.me)}<textarea maxlength="200" id="note${r.id}" placeholder="今天完成了什麼？還需要什麼協助？"></textarea>${btn('新增實習紀錄','note',r.id,'go')}`:''}</article>`)}</div>`
   const rec=d.rec.filter(x=>!x.response)
   const myApps=mine()
-  return (d.needsOpen?'<section class="needIntro"><h2>班級需要你</h2><p>'+(d.needs.length?'還有 '+d.needs.length+' 項職務需要人手，看看你能幫上什麼忙。':'目前所有職務都已補足。')+'</p>'+btn('查看缺額','tab','班級需要你','go')+'</section>':'')+`<section><h2>我的志願（最多 1 幹部 + 2 小老師/收發長）</h2><p>志願順序供導師在超過兼任上限時參考調整。</p>${list(myApps,(a,i)=>`<div class="wish-row"><div><strong>第 ${i+1} 志願</strong>　${esc(role(a.id).name)} <small>(${role(a.id).cat})</small></div><div class="row" style="margin:0">${i?btn('▲ 上移','move',a.id+':-1','sm-btn'):''}${i<myApps.length-1?btn('▼ 下移','move',a.id+':1','sm-btn'):''}${btn('✕ 取消報名','cancel',a.id,'sm-btn danger')}</div></div>`)||'<p>你可以先了解工作內容，再決定是否報名。</p>'}<div class="row">${btn('瀏覽職務與報名','tab','職務一覽','go')}</div></section>${serviceInfo()}
+  return roleNotice()+(d.needsOpen?'<section class="needIntro"><h2>班級需要你</h2><p>'+(d.needs.length?'還有 '+d.needs.length+' 項職務需要人手，看看你能幫上什麼忙。':'目前所有職務都已補足。')+'</p>'+btn('查看缺額','tab','班級需要你','go')+'</section>':'')+`<section><h2>我的志願（最多 1 幹部 + 2 小老師/收發長）</h2><p>志願順序供導師在超過兼任上限時參考調整。</p>${list(myApps,(a,i)=>`<div class="wish-row"><div><strong>第 ${i+1} 志願</strong>　${esc(role(a.id).name)} <small>(${role(a.id).cat})</small></div><div class="row" style="margin:0">${i?btn('▲ 上移','move',a.id+':-1','sm-btn'):''}${i<myApps.length-1?btn('▼ 下移','move',a.id+':1','sm-btn'):''}${btn('✕ 取消報名','cancel',a.id,'sm-btn danger')}</div></div>`)||'<p>你可以先了解工作內容，再決定是否報名。</p>'}<div class="row">${btn('瀏覽職務與報名','tab','職務一覽','go')}</div></section>${serviceInfo()}
   <h2>待回覆推薦 · ${rec.length}</h2><div class="grid">${list([...new Set(rec.map(x=>x.id))],id=>`<article><h3>${role(id).name}</h3>${list(rec.filter(x=>x.id===id),x=>`<p>${esc(x.text)}</p>`)}${rules(role(id))}${btn('謝謝，我這次婉拒','decline',id)}</article>`)}</div>`
 }
 function recommend(){
@@ -729,11 +729,18 @@ function overview(){
 }
 
 function roleManager(){
-  const custom=d.roles.filter(r=>r.custom).reverse()
+  const rows=(items,paused)=>list(items,r=>{
+    const count=(paused?r.appCount:people(r).length),held=(d.held||[]).filter(x=>x.id===r.id)
+    const blocked=count||held.length||r.recCount||d.rec.some(x=>x.id===r.id)
+    return '<article>'+pill(paused?'已停用':r.cat,paused)+'<h3>'+esc(r.name)+' · '+r.capacity+' 名</h3><p>報名紀錄 '+count+' 人</p>'+
+      (held.length?'<p>補選已滿，待調整：'+held.map(x=>pad(x.seat)).join('、')+'</p>':'')+
+      (d.phase<=2?'<div class="row">'+btn('編輯','editRole',r.id)+btn(paused?'重新啟用':'停用',paused?'resume':'pause',r.id,'go')+btn('恢復預設','resetRole',r.id)+btn('刪除','deleteRole',r.id,'danger',blocked?'disabled':'')+'</div>'+(blocked?'<small>保留報名或推薦紀錄，不可刪除。</small>':''):'')+'</article>'
+  })
   return '<section><h2>職務管理 · 共 '+d.roles.length+' 項</h2><p>新增後會出現在學生的「職務一覽」。現有志願和順序不變。名額與現任人選可到「名單設定」調整。</p>'+
   (d.phase<=2?'<div class="grid"><label>職務類別<select id="roleCat"><option value="班級幹部">股長／班級幹部</option><option>科目小老師</option></select></label><label>職務名稱<input id="roleName" maxlength="24" placeholder="例如：圖書股長"></label><label>名額<select id="roleCount">'+list([1,2,3,4,5],i=>opt(i,i+" 人"))+'</select></label></div><label>職責<textarea rows="4" maxlength="800" id="roleWork" placeholder="列出需要完成的工作"></textarea></label><label>服務宣言<textarea rows="3" maxlength="300" id="rolePromise" placeholder="我願意…"></textarea></label>'+btn('預覽並新增','previewRole','','go'):'<p>開始實習後停止新增職務。</p>')+
-  '</section><h2>自訂職務</h2><div class="grid">'+(list(custom,r=>'<article>'+pill(r.cat)+'<h3>'+esc(r.name)+' · '+r.capacity+' 名</h3>'+customDuty(r,false)+'</article>')||'<p>尚未新增職務。</p>')+'</div>'
+  '</section><div id="roleList">'+(d.paused?.length?'<h2>已停用</h2><div class="grid">'+rows(d.paused,true)+'</div>':'')+'<h2>使用中的職務</h2><div class="grid">'+rows(d.roles,false)+'</div></div>'
 }
+function managedRole(id){return role(id)||d.paused?.find(r=>r.id===id)}
 function customDuty(r,title=true){
   const lines=t=>esc(t).replace(/\n/g,'<br>')
   return '<div class="duty" style="overflow-wrap:anywhere">'+(title?'<small>'+esc(r.cat)+' · '+r.capacity+' 名</small><h2 id="dutyName">'+esc(r.name)+'</h2>':'')+'<h3>我要負責的工作</h3><p>'+lines(r.duties)+'</p><section class="oath"><h3>我的服務宣言</h3><p>'+lines(r.pledge)+'</p></section></div>'
@@ -1051,6 +1058,26 @@ async function act(action,id){
     case 'close':modal.close();modal.innerHTML='';pending=null;return
     case 'csv':csv();return
     case 'print':print();return
+    case 'editRole':{
+      const r=managedRole(id),box=document.createElement('div')
+      box.innerHTML=r.rules||''
+      const work=r.duties||Array.from(box.querySelectorAll('h4,li'),el=>el.textContent).join('\n')||box.textContent||r.summary
+      dialog('<h2>編輯職務</h2><p>保留原有志願及順序。類別不變。</p><label>名稱<input id="editName" maxlength="24"></label><label>名額<select id="editCap">'+list([1,2,3,4,5],v=>opt(v,v+' 名',v===r.capacity))+'</select></label><label>職責<textarea id="editWork" rows="7" maxlength="8000"></textarea></label><label>服務宣言<textarea id="editPromise" rows="4" maxlength="500"></textarea></label><div class="row">'+btn('取消','close')+btn('儲存修改','saveRole',id,'go')+'</div>')
+      $('editName').value=r.name;$('editWork').value=work;$('editPromise').value=r.pledge||rolePromises[r.name]||''
+      return
+    }
+    case 'saveRole':case 'pause':case 'resume':case 'deleteRole':case 'resetRole':{
+      const r=managedRole(id)
+      const op=({saveRole:'edit',resetRole:'reset',deleteRole:'delete'})[action]||action
+      const msg={pause:'保留報名，通知受影響同學可補選。',resume:'恢復原志願。若已補選到上限，保留新志願，請同學自行調整。',delete:'刪除後無法復原。',reset:'恢復原始名稱、名額、職責和宣言，保留報名。'}
+      if(msg[op]&&!confirm('「'+r.name+'」'+msg[op]))return
+      payload={id,op,version:d.roleVersion||''}
+      if(op==='edit')Object.assign(payload,{name:val('editName'),capacity:+val('editCap'),duties:val('editWork'),pledge:val('editPromise')})
+      await save('manageRole',payload)
+      modal.close()
+      return
+    }
+    case 'reselect':modal.close();tab='職務一覽';catalogFilter='全部';catalogQuery='';render();scrollTo(0,0);return
     case 'previewRole':case 'addRole':{
       payload={cat:val('roleCat'),name:val('roleName'),capacity:+val('roleCount'),duties:val('roleWork'),pledge:val('rolePromise')}
       if(!payload.name||!payload.duties||!payload.pledge)throw Error('請填妥名稱、職責與服務宣言')
@@ -1083,7 +1110,7 @@ async function act(action,id){
     }
     case 'setup':{
       const nums=Array.from({length:5},(_,i)=>+val('num'+i))
-      payload={title:val('title'),roster:val('roster'),voteMode:val('voteMode')||'multi',weights:nums.slice(0,3),limit:nums[3],min:nums[4],roles:d.roles.map(r=>({current:val('cur'+r.id).split(/[,，、\s]+/).filter(Boolean).map(Number),capacity:+val('cap'+r.id)}))}
+      payload={version:d.roleVersion||'',title:val('title'),roster:val('roster'),voteMode:val('voteMode')||'multi',weights:nums.slice(0,3),limit:nums[3],min:nums[4],roles:d.roles.map(r=>({current:val('cur'+r.id).split(/[,，、\s]+/).filter(Boolean).map(Number),capacity:+val('cap'+r.id)}))}
       const msg=d.phase===0?'儲存後學生須重新登入。':'將保留既有報名、輪值與評分（僅清除被移出名單座號的資料）。確定儲存？'
       if(!confirm(msg))return;break
     }
@@ -1172,9 +1199,20 @@ async function act(action,id){
   await save(action,payload)
 }
 
+let seenRoleNotice=''
+function roleNotice(){
+  const stopped=d.stopped||[],held=d.conflicts||[]
+  return (stopped.length?'<p>「'+stopped.map(esc).join('、')+'」已停用，原報名已保留，不占用額度。你可以改選其他職務。</p>':'')+
+    (held.length?'<p>「'+held.map(esc).join('、')+'」已重新啟用。你已補選到上限，若要改回，請先取消同類志願再報名。</p>':'')
+}
 const seenInvites=new Set()
 function nextInvite(){
   if(!token||!d?.me||![1,2].includes(d.phase)||document.hidden||modal.open||busy||locked)return
+  const note=roleNotice()
+  if(note!==seenRoleNotice){
+    seenRoleNotice=note
+    if(note){dialog('<h2>職務異動通知</h2>'+note+'<p>其他志願不變。</p><div class="row">'+btn('重新選擇志願','reselect','','go')+btn('我知道了','close')+'</div>');return}
+  }
   const items=d.rec.filter(x=>!x.response&&!seenInvites.has(x.key))
   if(!items.length)return
   const {id}=items[0],group=d.rec.filter(x=>x.id===id&&!x.response)
@@ -1276,7 +1314,7 @@ setInterval(async()=>{
     if((d.me&&pulse.roleVersion!==d.roleVersion)||invitesChanged||needsChanged&&['我的任務','班級需要你'].includes(tab)||pulse.phase!==d.phase||pulse.round!==d.round||(!d.me&&tab==='進度')){
       const x=await request('read')
       if(old!==token||busy||modal.open||audience||dirtyRates||(!d.me&&tab!=='進度'))return
-      if(d.me&&x.data.roleVersion!==d.roleVersion)notify('已同步新職務：'+x.data.roles.slice(d.roles.length).map(r=>r.name).join('、')+'，請到職務一覽查看')
+      if(d.me&&x.data.roleVersion!==d.roleVersion)notify('職務已更新，請到職務一覽查看')
       if(d.me&&tab==='推薦同學'&&x.data.phase===d.phase){
         const draft=['job','target','reason'].map(id=>[id,$(id).value])
         d=x.data;render()
